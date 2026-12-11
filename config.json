@@ -3,8 +3,13 @@
   "branch": "main",
   "pasta": "data",
   "auth": {
-    "salt": "6d6B+yiPVexT/Dg6QqTK0w==",
+    "salt": "T9K04dxrWh3kCxwTo/E2gw==",
     "iter": 600000,
-    "data": "bh+Ftv9MOszCntIkJUK0d60w6OWQ5bG5SW4NOaDcqYeFkroPf0gGl91vQyZLSui4MvCEec3/64hI60cZ8AXuuJN9KlG2PhZjqNVG0I18Nb6T/WyPWovpLzzSh98+t4du+jj0wWgqP0jvHKOS86Q3gaEsoiEiCuFZBg=="
+    "data": "29viqrKgV7rHpAANqlidB64z7GyLuazMjCzlbQ0SXYgaGnXwJZRv7Ca3YqgeK7Ryq3czSg5WS0q0zw4G9hKkc0tKW2Ilm1sTgKh/7uksBmFgXgnfdGjjq9TpnzE3RrQSSwrSHHlIUPK1dwZgkbYXSaNE5bKZ3co/Jg=="
+  },
+  "view": {
+    "salt": "LHZ+wsPMZV4PjV7KpQxSWg==",
+    "iter": 600000,
+    "check": "7LMPae4Z9VaEpckxTcdzETenyLb2Ufb6UkJ3Csie"
   }
 }
