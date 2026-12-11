@@ -204,11 +204,12 @@ body.locked .view{display:none!important}
 .sos-leg{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--fg);margin-top:4px}
 .sos-leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
 .sos-leg i.sos-meta{background:var(--ch-done)}.sos-leg i.sos-real{background:var(--ch-ok)}
-.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr);gap:8px 10px;align-items:center;font-size:14px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr) 70px;gap:8px 10px;align-items:center;font-size:14px}
 .mgrid input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;min-width:0}
+.mgrid input[type=checkbox]{width:18px;height:18px;justify-self:center}.mexc{display:flex;flex-direction:column;gap:4px}.exl{display:flex;gap:8px;align-items:center;font-size:14px}
 .mgrid .h{font-size:12px;font-weight:700;color:var(--muted)}
 .mbox.wide{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
-@media(max-width:560px){.mgrid{grid-template-columns:1fr 80px}.mgrid .nm,.mgrid .h:nth-child(3){display:none}}body.locked #lockBox{display:none}
+@media(max-width:560px){.mgrid{grid-template-columns:1fr 70px 60px}.mgrid .nm,.mgrid .h:nth-child(3){display:none}}body.locked #lockBox{display:none}
 .gate{max-width:420px;margin:48px auto;display:flex;flex-direction:column;gap:12px}
 </style>
 </head>
@@ -283,9 +284,9 @@ body.locked .view{display:none!important}
 <div class="modal" id="metaModal" hidden role="dialog" aria-modal="true" aria-labelledby="metaT">
   <div class="mbox wide">
     <h2 id="metaT">Metas de SOS por líder</h2>
-    <div class="small">Meta mensal de abordagens de cada líder (vale para todos os meses). O nome no gráfico é opcional e aparece embaixo da barra.</div>
+    <div class="small" id="metaHint"></div>
     <div class="row" style="justify-content:flex-start;align-items:center;flex-wrap:wrap"><label style="flex-direction:row;align-items:center;gap:8px">Meta para todos<input id="mAll" type="number" min="0" style="width:80px"></label><button class="btn ghost" type="button" id="mAllBtn">Aplicar a todos</button></div>
-    <div class="mgrid" id="mGrid"></div>
+    <div class="mgrid" id="mGrid"></div><div id="mExc" class="mexc"></div>
     <div id="mMsg" class="msg" hidden></div>
     <div class="row"><button class="btn ghost" type="button" id="mCancel">Cancelar</button><button class="btn" type="button" id="mSave">Salvar metas</button></div>
   </div>
@@ -991,13 +992,19 @@ function nomeAuto(l){
 }
 const lk=l=>norm(l);
 const metasMap=()=>(store.metas&&store.metas.data)||{};
-function sosRows(mes){
-  const all=store.sos?.data||[],cnt={},nm={};
+function metaEm(e,mes){
+  if(!e)return 0;
+  if(!e.hist)return +e.meta||0;
+  let best=null;for(const k of Object.keys(e.hist))if(k<=mes&&(best===null||k>best))best=k;
+  return best===null?0:(+e.hist[best]||0);
+}
+const temEntrada=(e,mes)=>!!(e&&e.hist&&Object.prototype.hasOwnProperty.call(e.hist,mes));
+function sosRows(mes,todos){
+  const all=store.sos?.data||[],cnt={},nm={},mm=metasMap();
   for(const r of all){nm[lk(r.lider)]=r.lider;if(mesKey(r.data)===mes)cnt[lk(r.lider)]=(cnt[lk(r.lider)]||0)+1}
-  const mm=metasMap(),keys=new Set([...Object.keys(cnt),...Object.keys(mm).filter(k=>mm[k].meta>0&&nm[k])]);
-  const rows=[...keys].map(k=>({k,nome:(mm[k]&&mm[k].nome)||nomeAuto(nm[k]||k),meta:+(mm[k]&&mm[k].meta)||0,real:cnt[k]||0}));
+  const rows=Object.keys(nm).filter(k=>!(mm[k]&&mm[k].excl)).map(k=>({k,nome:(mm[k]&&mm[k].nome)||nomeAuto(nm[k]),meta:metaEm(mm[k],mes),real:cnt[k]||0}));
   rows.sort((a,b)=>b.meta-a.meta||b.real-a.real||a.nome.localeCompare(b.nome,'pt'));
-  return rows;
+  return todos?rows:rows.filter(r=>r.meta>0||r.real>0);
 }
 const SOS_X={tx:'#10272e',mu:'#4a5b61',gl:'#d3dce0',meta:'#003B4A',real:'#00A799'};
 function sosChartSVG(rows,title,X){
@@ -1048,7 +1055,7 @@ function renderSos(){
   }
   if(!meses.includes(sosMes))sosMes=meses[0];
   sel.innerHTML=meses.map(m=>`<option value="${m}"${m===sosMes?' selected':''}>${mesLabel(m)}</option>`).join('');
-  const allRows=sosRows(sosMes),hid=exMem[sosMes]||[],rows=allRows.filter(r=>!hid.includes(r.k)),tot=rows.reduce((a,r)=>a+r.real,0),tm=rows.reduce((a,r)=>a+r.meta,0);
+  const allRows=sosRows(sosMes,true),hid=exMem[sosMes]||[],rows=sosRows(sosMes).filter(r=>!hid.includes(r.k)),tot=rows.reduce((a,r)=>a+r.real,0),tm=rows.reduce((a,r)=>a+r.meta,0);
   const nUlt=data.filter(r=>mesKey(r.data)===meses[0]).length;
   t.innerHTML=`<b>${nUlt}</b> SOS realizados em ${mesNome(meses[0]).toLowerCase()}<br><span style="opacity:.8">Só GPAR. Dados de ${new Date(store.sos.loadedAt).toLocaleDateString('pt-BR')}</span>`;
   $('#sosFltS').textContent=hid.length?`Pessoas no gráfico (${hid.length} oculta${hid.length>1?'s':''})`:'Pessoas no gráfico';
@@ -1066,12 +1073,20 @@ $('#sosFltL').addEventListener('change',e=>{
 });
 $('#sosFltL').addEventListener('click',e=>{if(e.target.id==='sosShowAll'){exMem[sosMes]=[];exSet(exMem);$('#sosFltL').innerHTML='';renderSos()}});
 $('#sosDl').onclick=sosDownload;
+let metasMes='';
 function openMetas(){
   const data=store.sos?.data||[];
   if(!data.length){$('#sosInfo').textContent='Envie primeiro a planilha de SOS pelo cadeado.';return}
-  const nm={};for(const r of data)nm[lk(r.lider)]=r.lider;
-  const mm=metasMap(),keys=Object.keys(nm).sort((a,b)=>nomeAuto(nm[a]).localeCompare(nomeAuto(nm[b]),'pt'));
-  $('#mGrid').innerHTML='<div class="h">Líder (planilha)</div><div class="h">Meta mensal</div><div class="h nm">Nome no gráfico</div>'+keys.map(k=>`<div>${esc(nm[k].replace(/\(.*?\)/g,'').trim())}</div><input type="number" min="0" data-k="${esc(k)}" data-f="meta" value="${mm[k]?mm[k].meta:''}" aria-label="Meta de ${esc(nm[k])}"><input class="nm" data-k="${esc(k)}" data-f="nome" value="${esc((mm[k]&&mm[k].nome)||'')}" placeholder="${esc(nomeAuto(nm[k]))}" aria-label="Nome de ${esc(nm[k])} no gráfico">`).join('');
+  const mes=data.reduce((m,r)=>{const k=mesKey(r.data);return k>m?k:m},'');metasMes=mes;
+  const nm={},mm=metasMap(),hid=exMem[mes]||[];
+  for(const r of data)nm[lk(r.lider)]=r.lider;
+  const nome=k=>(mm[k]&&mm[k].nome)||nomeAuto(nm[k]);
+  const ord=a=>a.sort((x,y)=>nome(x).localeCompare(nome(y),'pt'));
+  const ativos=ord(Object.keys(nm).filter(k=>!(mm[k]&&mm[k].excl)&&!hid.includes(k))),exc=ord(Object.keys(nm).filter(k=>mm[k]&&mm[k].excl));
+  $('#metaT').textContent='Metas de SOS a partir de '+mesLabel(mes);
+  $('#metaHint').textContent='Aparecem os líderes marcados em "Pessoas no gráfico". O que você salvar vale para este mês e os próximos; os meses anteriores não mudam. Marque "Exclusão" para quem foi desligado: a pessoa some do gráfico e do filtro.';
+  $('#mGrid').innerHTML='<div class="h">Líder (planilha)</div><div class="h">Meta mensal</div><div class="h nm">Nome no gráfico</div><div class="h">Exclusão</div>'+ativos.map(k=>`<div>${esc(nm[k].replace(/\(.*?\)/g,'').trim())}</div><input type="number" min="0" data-k="${esc(k)}" data-f="meta" value="${metaEm(mm[k],mes)||''}" aria-label="Meta de ${esc(nm[k])}"><input class="nm" data-k="${esc(k)}" data-f="nome" value="${esc((mm[k]&&mm[k].nome)||'')}" placeholder="${esc(nomeAuto(nm[k]))}" aria-label="Nome de ${esc(nm[k])} no gráfico"><input type="checkbox" data-k="${esc(k)}" data-f="excl" aria-label="Excluir ${esc(nm[k])} (desligado)">`).join('');
+  $('#mExc').innerHTML=exc.length?'<div class="h" style="margin-top:6px">Excluídos (desmarque para voltar)</div>'+exc.map(k=>`<label class="exl"><input type="checkbox" data-k="${esc(k)}" data-f="excl" checked> ${esc(nm[k].replace(/\(.*?\)/g,'').trim())}</label>`).join(''):'';
   $('#mMsg').hidden=true;$('#metaModal').hidden=false;
 }
 $('#sosMetas').onclick=()=>{ if(M.mode==='repo'&&!M.token){M.after=openMetas;openLogin()}else openMetas() };
@@ -1079,16 +1094,23 @@ $('#mCancel').onclick=()=>{$('#metaModal').hidden=true};
 $('#metaModal').addEventListener('click',e=>{if(e.target.id==='metaModal')$('#metaModal').hidden=true});
 $('#mAllBtn').onclick=()=>{const v=$('#mAll').value;if(v==='')return;document.querySelectorAll('#mGrid input[data-f="meta"]').forEach(i=>i.value=v)};
 $('#mSave').onclick=async()=>{
-  const out={},msg=$('#mMsg'),btn=$('#mSave');
-  document.querySelectorAll('#mGrid input').forEach(i=>{const k=i.dataset.k;(out[k]??={meta:0,nome:''});if(i.dataset.f==='meta')out[k].meta=Math.max(0,Math.round(+i.value||0));else out[k].nome=i.value.trim().toUpperCase()});
-  for(const k of Object.keys(out))if(!out[k].meta&&!out[k].nome)delete out[k];
+  const mes=metasMes,msg=$('#mMsg'),btn=$('#mSave'),out=JSON.parse(JSON.stringify(metasMap()));
+  for(const k of Object.keys(out)){const e=out[k];if(!e.hist){e.hist=e.meta?{'0000-00':+e.meta}:{};delete e.meta}}
+  const vals={};
+  document.querySelectorAll('#mGrid input,#mExc input').forEach(i=>{const k=i.dataset.k;(vals[k]??={});if(i.dataset.f==='meta')vals[k].meta=Math.max(0,Math.round(+i.value||0));else if(i.dataset.f==='nome')vals[k].nome=i.value.trim().toUpperCase();else vals[k].excl=i.checked});
+  for(const [k,v] of Object.entries(vals)){
+    const e=(out[k]??={nome:'',hist:{}});
+    if(v.nome!==undefined)e.nome=v.nome;
+    if(v.meta!==undefined)e.hist[mes]=v.meta;
+    if(v.excl)e.excl=true;else delete e.excl;
+  }
   btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
-  store.metas={name:'metas',loadedAt:Date.now(),v:1,data:out};
+  store.metas={name:'metas',loadedAt:Date.now(),v:2,data:out};
   let ok=true;
   if(M.mode==='repo'){const r=await publishKind('metas');if(!r.ok){ok=false;msg.className='msg err';msg.textContent=r.msg}}
   else await dbSet('metas',store.metas);
   btn.disabled=false;
-  if(ok){$('#metaModal').hidden=true;renderSos()}
+  if(ok){$('#metaModal').hidden=true;$('#sosFltL').innerHTML='';renderSos()}
 };
 
 function route(){
