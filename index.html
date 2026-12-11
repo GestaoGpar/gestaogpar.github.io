@@ -16,9 +16,10 @@ img{max-width:100%}
   --bg:#f1f5f6;--surface:#fff;--fg:#10272e;--muted:#55686f;--line:#d3dce0;--accent:#006277;--accent-fg:#fff;
   --ok:#00796e;--ok-bg:#dcf2ef;--warn:#a84300;--warn-bg:#ffe8d5;--bad:#c4121a;--bad-bg:#fde5e6;--idle:#4a5a60;--idle-bg:#e5ebed;
   --sans:'Open Sans',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;--mono:var(--sans);
+  --ch-done:#003B4A;--ch-open:#FF6C00;--ch-ok:#00A799;--ch-bad:#ED1C24;--ch-yel:#FDB913;--ch-gray:#636466;--ch-sand:#D3CAB7;--ch-lilac:#634976;--ch-sky:#00B5F1;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#061a20;--surface:#0b2b35;--fg:#e8f1f3;--muted:#9fb6bd;--line:#1c4452;--accent:#00B5F1;--accent-fg:#00232d;--ok:#3fd1c2;--ok-bg:#0f3a38;--warn:#ffa24d;--warn-bg:#3d2610;--bad:#ff7a80;--bad-bg:#431a1e;--idle:#b4c6cb;--idle-bg:#143641;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#061a20;--surface:#0b2b35;--fg:#e8f1f3;--muted:#9fb6bd;--line:#1c4452;--accent:#00B5F1;--accent-fg:#00232d;--ok:#3fd1c2;--ok-bg:#0f3a38;--warn:#ffa24d;--warn-bg:#3d2610;--bad:#ff7a80;--bad-bg:#431a1e;--idle:#b4c6cb;--idle-bg:#143641;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#061a20;--surface:#0b2b35;--fg:#e8f1f3;--muted:#9fb6bd;--line:#1c4452;--accent:#00B5F1;--accent-fg:#00232d;--ok:#3fd1c2;--ok-bg:#0f3a38;--warn:#ffa24d;--warn-bg:#3d2610;--bad:#ff7a80;--bad-bg:#431a1e;--idle:#b4c6cb;--idle-bg:#143641;--ch-done:#2FB4D9;--ch-gray:#9AA7AC;--ch-sand:#8F8775;--ch-lilac:#A58BC0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#061a20;--surface:#0b2b35;--fg:#e8f1f3;--muted:#9fb6bd;--line:#1c4452;--accent:#00B5F1;--accent-fg:#00232d;--ok:#3fd1c2;--ok-bg:#0f3a38;--warn:#ffa24d;--warn-bg:#3d2610;--bad:#ff7a80;--bad-bg:#431a1e;--idle:#b4c6cb;--idle-bg:#143641;--ch-done:#2FB4D9;--ch-gray:#9AA7AC;--ch-sand:#8F8775;--ch-lilac:#A58BC0;color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--sans);margin:0}
@@ -50,6 +51,60 @@ h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;c
 .mbox label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
 .mbox input{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:none;width:100%}
 .mbox .row{display:flex;gap:10px;justify-content:flex-end}
+.gx{display:flex;flex-direction:column;gap:16px}
+.gx-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.gx-filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
+.gx-total{margin-left:auto;text-align:right;font-size:12px;color:var(--muted);font-weight:600;display:flex;flex-direction:column}
+.gx-total b{font-size:30px;line-height:1.05;color:var(--accent);font-weight:800}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:99px;padding:3px 12px}
+.chip:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.chip:focus-visible,.hb-row:focus-visible,.lg button:focus-visible,.dn-lg button:focus-visible,.slice:focus-visible,tr.evr:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.gx-grid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr)}
+.gx-main{display:grid;gap:16px;grid-template-columns:minmax(0,.85fr) minmax(0,2.4fr);align-items:start}
+.gx-col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.gx-donuts{display:grid;gap:16px;grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1250px){.gx-donuts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1000px){.gx-main,.gx-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.gx-donuts{grid-template-columns:minmax(0,1fr)}.gx-total{margin-left:0;text-align:left}}
+.gx-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.gx-card>h3{margin:0;background:var(--azul);color:#fff;text-align:center;font-size:15px;font-weight:700;padding:8px 12px;border-bottom:3px solid var(--laranja)}
+.gx-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.gx-body.flush{padding:0;gap:0}
+.gx-tbl{max-height:300px;overflow:auto}
+.gx-tbl table{margin:0}
+.gx-tbl th,.gx-tbl td{padding:6px 9px;font-size:12.5px}
+tr.evr{cursor:pointer}
+tr.evr.on td{background:color-mix(in srgb,var(--accent) 14%,var(--surface))!important}
+.hb{display:flex;flex-direction:column;gap:5px;max-height:340px;overflow:auto;padding-right:4px}
+.hb-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(80px,36%) minmax(0,1fr);gap:10px;align-items:center;cursor:pointer;padding:3px 4px;border-radius:6px;font-size:12.5px}
+.hb-row:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.hb-row.sel{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.hb-row.dim .hb-bar{opacity:.38}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;color:var(--fg)}
+.hb-t{display:flex;align-items:center;gap:6px;min-width:0}
+.hb-track{flex:1;min-width:0;display:block}
+.hb-bar{display:flex;height:16px;min-width:3px;border-radius:2px;overflow:hidden;flex:none}
+.hb-bar i{display:block;min-width:2px}
+.hb-t b{font-size:12px;font-weight:700;color:var(--fg)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;color:var(--fg)}
+.lg button,.dn-lg button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:99px;font-size:12px}
+.lg button:hover,.dn-lg button:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.lg button[aria-pressed=true],.dn-lg button[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);font-weight:700}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.dn{display:flex;flex-direction:column;align-items:center;gap:8px}
+.dn svg{max-width:100%;height:auto}
+.slice{cursor:pointer;transition:opacity .15s}
+.slice.dim{opacity:.35}
+.dn-n{font:800 22px var(--sans);fill:var(--fg)}
+.dn-s{font:600 11px var(--sans);fill:var(--muted)}
+.dn-lg{display:flex;flex-direction:column;gap:2px;width:100%}
+.dn-lg button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;width:100%}
+.dn-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scrollx{overflow-x:auto;max-width:100%}
+.gx text.ax{font:600 10px var(--sans);fill:var(--muted)}
+.gx text.mes{fill:var(--fg);font-weight:700}
+.gx .axl{stroke:var(--line);stroke-width:1}
 .crumb{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
 .crumb a{color:var(--accent);font-weight:600;text-decoration:none}
 .crumb a:hover{text-decoration:underline}
@@ -487,10 +542,10 @@ function render(){
     <button type="button" data-go="ac-atr" class="kpi ${acAtr.length?'bad':'ok'}"><div class="v">${acAtr.length}</div><div class="l">ações abertas fora do prazo, de ${acAb.length} abertas</div></button>
     <button type="button" data-go="ac-ger" class="kpi ${m.gerais.filter(a=>!a.fechada).length?'warn':''}"><div class="v">${m.gerais.filter(a=>!a.fechada).length}</div><div class="l">ações gerais abertas (sem relato vinculado)</div></button>
   </div>
-  <div class="tabs" role="tablist">${[['relatos','Relatos'],['acoes','Ações'],['resumo','Dashboard'],['vinculo','Vínculo dos arquivos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
+  <div class="tabs" role="tablist">${[['relatos','Relatos'],['acoes','Ações'],['resumo','Dashboard'],['graficos','Gráficos'],['vinculo','Vínculo dos arquivos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
   <div id="tabbody"></div>`;
   c.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;render()});
-  ({relatos:tabRelatos,acoes:tabAcoes,resumo:tabResumo,vinculo:tabVinculo})[ui.tab]();
+  ({relatos:tabRelatos,acoes:tabAcoes,resumo:tabResumo,graficos:tabGraficos,vinculo:tabVinculo})[ui.tab]();
   bindKpis();
 }
 
@@ -630,6 +685,187 @@ function tabVinculo(){
    <div class="kpi"><div class="v">${m.exclEv}</div><div class="l">relatos anteriores a 2025 ignorados (${m.exclAc} ações junto)</div></div>
    <div class="kpi"><div class="v">${m.gerais.length}</div><div class="l">ações do CSV sem relato (gerais, JSA, plano global)</div></div>
   </div>`;
+}
+
+/* ---------- Gráficos (estilo painel BI, com filtro cruzado por clique) ---------- */
+const G0=()=>({depto:'',local:'',relPor:'',q:'',de:'2026-01-01',ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
+ui.g=G0();
+const dk=e=>e.depto||'(sem departamento)';
+const rk=a=>a.resp||'(sem responsável)';
+const aSt=a=>a.status==='Completo'?'Completo':a.status==='Abandonado'?'Abandonado':(a.atraso>0?'Atrasado':(a.status==='Em andamento'?'Em andamento':'Não iniciado'));
+const ST_ORDER=['Completo','Em andamento','Não iniciado','Atrasado','Abandonado'];
+const ST_COLOR={'Completo':'var(--ch-done)','Em andamento':'var(--ch-ok)','Não iniciado':'var(--ch-open)','Atrasado':'var(--ch-bad)','Abandonado':'var(--ch-gray)'};
+const TIPO_ORDER=['Incidente','Visita ou inspeção por autoridade','Yellow Card'];
+const TIPO_COLOR={'Yellow Card':'var(--ch-yel)','Incidente':'var(--ch-gray)','Visita ou inspeção por autoridade':'var(--ch-done)'};
+const RISCO_COLOR={'Alta':'var(--ch-bad)','Médio':'var(--ch-yel)','Baixo':'var(--ch-ok)','Não classificado':'var(--ch-sand)'};
+const CLASSE_COLORS=['var(--ch-gray)','var(--ch-lilac)','var(--ch-ok)','var(--ch-sky)','var(--ch-open)'];
+const EST_COLOR={'Concluído':'var(--ch-done)','Não concluído':'var(--ch-open)'};
+const tipoCor=t=>TIPO_COLOR[t]||'var(--ch-sand)';
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const pc=(n,t)=>t?Math.round(n/t*100):0;
+
+function actOk(a,g,skip){
+  return (skip==='stAcao'||!g.stAcao||aSt(a)===g.stAcao)&&(skip==='resp'||!g.resp||rk(a)===g.resp);
+}
+function gEv(g,skip){
+  const dm=g.de?dUTC(g.de):null,dM=g.ate?dUTC(g.ate)+864e5:null,q=g.q?norm(g.q):'';
+  return model.events.filter(e=>{
+    if(skip!=='depto'&&g.depto&&dk(e)!==g.depto)return false;
+    if(skip!=='local'&&g.local&&e.local!==g.local)return false;
+    if(g.relPor&&e.relatadoPor!==g.relPor)return false;
+    if(dm!=null&&!(e.data!=null&&e.data>=dm))return false;
+    if(dM!=null&&!(e.data!=null&&e.data<dM))return false;
+    if(q&&!norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome).join(' ')).includes(q))return false;
+    if(skip!=='estado'&&g.estado&&((e.estado==='concluido')!==(g.estado==='Concluído')))return false;
+    if(skip!=='classe'&&g.classe&&(e.classe||'(sem classificação)')!==g.classe)return false;
+    if(skip!=='risco'&&g.risco&&e.risco!==g.risco)return false;
+    if(skip!=='tipo'&&g.tipo&&e.tipo!==g.tipo)return false;
+    if((g.stAcao&&skip!=='stAcao')||(g.resp&&skip!=='resp')){if(!e.acts.some(a=>actOk(a,g,skip)))return false}
+    return true;
+  });
+}
+function gActs(evs,g,skip){
+  const m=new Map();
+  for(const e of evs)for(const a of e.acts)if(!m.has(a.id)&&actOk(a,g,skip))m.set(a.id,{...a,st:aSt(a),gerencia:dk(e),evId:e.ev});
+  return [...m.values()];
+}
+const cnt=(arr,fn)=>{const o={};for(const x of arr){const k=fn(x);o[k]=(o[k]||0)+1}return o};
+
+function legendHTML(items,colors,dim,sel){
+  return`<div class="lg">${items.map(s=>`<button type="button" data-pick="${dim}" data-val="${esc(s)}" aria-pressed="${sel===s}"><span class="dot" style="background:${colors[s]||'var(--ch-sand)'}"></span>${esc(s)}</button>`).join('')}</div>`;
+}
+function hbarHTML(rows,series,colors,dim,sel,unit){
+  if(!rows.length)return'<div class="empty">Sem dados neste filtro.</div>';
+  const mx=Math.max(1,...rows.map(r=>r.total));
+  return`<div class="hb">${rows.map(r=>{
+    const on=sel===r.key;
+    return`<button type="button" class="hb-row${on?' sel':''}${sel&&!on?' dim':''}" data-pick="${dim}" data-val="${esc(r.key)}" aria-pressed="${on}" title="${esc(r.label)}: ${r.total} ${unit||''}">
+      <span class="hb-l">${esc(r.label)}</span>
+      <span class="hb-t"><span class="hb-track"><span class="hb-bar" style="width:${Math.max(r.total/mx*100,0.5)}%">${series.map(s=>r.segs[s]?`<i style="flex:${r.segs[s]};background:${colors[s]||'var(--ch-sand)'}" title="${esc(s)}: ${r.segs[s]}"></i>`:'').join('')}</span></span><b class="num">${r.total}</b></span></button>`}).join('')}</div>`;
+}
+function donutHTML(items,dim,sel,colorOf){
+  const total=items.reduce((t,x)=>t+x.n,0);
+  if(!total)return'<div class="empty">Sem dados neste filtro.</div>';
+  const R=52,C=2*Math.PI*R;let off=0;
+  const circles=items.filter(x=>x.n>0).map(x=>{
+    const f=x.n/total,len=f*C,on=sel===x.label;
+    const s=`<circle class="slice${sel&&!on?' dim':''}" cx="80" cy="80" r="${R}" fill="none" style="stroke:${colorOf(x.label)}" stroke-width="30" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-off*C}" transform="rotate(-90 80 80)" data-pick="${dim}" data-val="${esc(x.label)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(x.label)}: ${x.n} (${pc(x.n,total)}%)"><title>${esc(x.label)}: ${x.n} (${pc(x.n,total)}%)</title></circle>`;
+    off+=f;return s;
+  }).join('');
+  return`<div class="dn"><svg viewBox="0 0 160 160" width="150" height="150" role="group" aria-label="Gráfico de rosca">${circles}<text x="80" y="76" text-anchor="middle" class="dn-n">${total.toLocaleString('pt-BR')}</text><text x="80" y="94" text-anchor="middle" class="dn-s">total</text></svg>
+  <div class="dn-lg">${items.map(x=>`<button type="button" data-pick="${dim}" data-val="${esc(x.label)}" aria-pressed="${sel===x.label}"><span class="dot" style="background:${colorOf(x.label)}"></span><span class="dn-t">${esc(x.label)}</span><span class="num">${x.n.toLocaleString('pt-BR')} (${pc(x.n,total)}%)</span></button>`).join('')}</div></div>`;
+}
+function dayChartHTML(evs){
+  const dated=evs.filter(e=>e.data!=null);
+  if(!dated.length)return'<div class="empty">Sem relatos neste filtro.</div>';
+  const day=t=>Math.floor(t/864e5);
+  const min=Math.min(...dated.map(e=>day(e.data))),max=Math.max(...dated.map(e=>day(e.data)));
+  const n=max-min+1,tipos=[...new Set([...TIPO_ORDER,...dated.map(e=>e.tipo)])].filter(t=>dated.some(e=>e.tipo===t));
+  const B=Array.from({length:n},()=>({}));
+  for(const e of dated){const b=B[day(e.data)-min];b[e.tipo]=(b[e.tipo]||0)+1}
+  const tot=B.map(b=>Object.values(b).reduce((x,y)=>x+y,0));
+  const mx=Math.max(1,...tot),bw=18,H=230,top=22,bot=44,ph=H-top-bot,W=n*bw+16;
+  let out='',lab='';
+  B.forEach((b,i)=>{
+    const t=(min+i)*864e5,d=new Date(t),x=8+i*bw;let y=H-bot;
+    for(const tp of tipos){const v=b[tp]||0;if(!v)continue;const h=v/mx*ph;y-=h;out+=`<rect x="${x+2}" y="${y}" width="${bw-4}" height="${h}" style="fill:${tipoCor(tp)}"><title>${fdate(t)} · ${esc(tp)}: ${v}</title></rect>`}
+    if(tot[i])out+=`<text x="${x+bw/2}" y="${y-4}" text-anchor="middle" class="ax">${tot[i]}</text>`;
+    lab+=`<text x="${x+bw/2}" y="${H-bot+14}" text-anchor="middle" class="ax">${d.getUTCDate()}</text>`;
+    if(d.getUTCDate()===1||i===0)lab+=`<text x="${x}" y="${H-bot+30}" class="ax mes">${MESES[d.getUTCMonth()]}/${String(d.getUTCFullYear()).slice(2)}</text>`;
+  });
+  return`<div class="scrollx" id="dayScroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Relatos por dia"><line x1="4" x2="${W-4}" y1="${H-bot}" y2="${H-bot}" class="axl"/>${out}${lab}</svg></div>`;
+}
+
+function tabGraficos(){
+  const m=model,g=ui.g;
+  const hasRel=m.events.some(e=>e.relatadoPor);
+  const evAll=gEv(g,null),total=evAll.length;
+  // gerência
+  const evD=gEv(g,'depto'),by=(evs,kf)=>{const o={};for(const e of evs){const k=kf(e);(o[k]??={c:0,n:0}).n++;if(e.estado==='concluido')o[k].c++}return o};
+  const gd=by(evD,dk);
+  const rowsD=Object.entries(gd).map(([k,v])=>({key:k,label:k,total:v.n,segs:{'Concluído':v.c,'Não concluído':v.n-v.c}})).sort((a,b)=>b.total-a.total);
+  // local (por tipo)
+  const evL=gEv(g,'local'),lc={};
+  for(const e of evL){(lc[e.local]??={n:0,t:{}}).n++;lc[e.local].t[e.tipo]=(lc[e.local].t[e.tipo]||0)+1}
+  const rowsL=Object.entries(lc).map(([k,v])=>({key:k,label:k,total:v.n,segs:v.t})).sort((a,b)=>b.total-a.total);
+  const tiposL=[...new Set([...TIPO_ORDER,...evL.map(e=>e.tipo)])].filter(t=>evL.some(e=>e.tipo===t));
+  // responsável (ações por status)
+  const evR=gEv(g,'resp'),acR=gActs(evR,g,'resp'),rc={};
+  for(const a of acR){(rc[rk(a)]??={n:0,s:{}}).n++;rc[rk(a)].s[a.st]=(rc[rk(a)].s[a.st]||0)+1}
+  const rowsR=Object.entries(rc).map(([k,v])=>({key:k,label:k,total:v.n,segs:v.s})).sort((a,b)=>b.total-a.total);
+  // donuts
+  const acS=gActs(gEv(g,'stAcao'),g,'stAcao'),cS=cnt(acS,a=>a.st);
+  const itS=ST_ORDER.map(s=>({label:s,n:cS[s]||0}));
+  const evE=gEv(g,'estado'),itE=[{label:'Concluído',n:evE.filter(e=>e.estado==='concluido').length},{label:'Não concluído',n:evE.filter(e=>e.estado!=='concluido').length}];
+  const evC=gEv(g,'classe'),cC=cnt(evC,e=>e.classe||'(sem classificação)'),itC=Object.entries(cC).map(([label,n])=>({label,n})).sort((a,b)=>b.n-a.n);
+  const classeCor={};itC.forEach((x,i)=>classeCor[x.label]=CLASSE_COLORS[i%CLASSE_COLORS.length]);
+  const evK=gEv(g,'risco'),cK=cnt(evK,e=>e.risco),itK=['Alta','Médio','Baixo','Não classificado'].map(label=>({label,n:cK[label]||0}));
+  // tabelas
+  const evRows=[...evAll].sort((a,b)=>(b.data||0)-(a.data||0));
+  const showRel=evAll.some(e=>e.relato);
+  const selE=g.selEv?m.events.find(e=>e.ev===g.selEv):null;
+  const acRows=selE?selE.acts.map(a=>({...a,st:aSt(a),gerencia:dk(selE),evId:selE.ev})):gActs(evAll,g,null);
+  const LIM=200;
+  const chips=[['estado','Status do evento'],['classe','Tipo'],['risco','Risco'],['tipo','Tipo de relato'],['stAcao','Status da ação'],['resp','Responsável']].filter(([k])=>g[k]).map(([k,l])=>`<button type="button" class="chip" data-clear="${k}" title="Remover filtro">${l}: ${esc(g[k])} ×</button>`).join('');
+
+  $('#tabbody').innerHTML=`<div class="gx">
+  <div class="gx-filters">
+    <label>Unidade / Gerência<select data-g="depto">${opts(uniq(m.events.map(dk)),g.depto)}</select></label>
+    <label>Local<select data-g="local">${opts(uniq(m.events.map(e=>e.local)),g.local)}</select></label>
+    ${hasRel?`<label>Relatado por<select data-g="relPor">${opts(uniq(m.events.map(e=>e.relatadoPor)),g.relPor)}</select></label>`:''}
+    <label>Palavra-chave<input type="search" data-g="q" value="${esc(g.q)}" placeholder="título, ID, ação"></label>
+    <label>Período de<input type="date" data-g="de" value="${esc(g.de)}" max="${esc(g.ate)}"></label>
+    <label>Até<input type="date" data-g="ate" value="${esc(g.ate)}" min="${esc(g.de)}"></label>
+    <button class="btn ghost" type="button" id="gReset">Restaurar filtros</button>
+    <div class="gx-total"><span>Total de relatos</span><b class="num">${total.toLocaleString('pt-BR')}</b></div>
+  </div>
+  ${chips?`<div class="chips">${chips}</div>`:''}
+  <div class="gx-grid">
+    <section class="gx-card"><h3>Relatos por gerência</h3><div class="gx-body">${hbarHTML(rowsD,['Concluído','Não concluído'],EST_COLOR,'depto',g.depto,'relatos')}${legendHTML(['Concluído','Não concluído'],EST_COLOR,'estado',g.estado)}</div></section>
+    <section class="gx-card"><h3>Relatos por dia</h3><div class="gx-body">${dayChartHTML(evAll)}${legendHTML(TIPO_ORDER.filter(t=>m.events.some(e=>e.tipo===t)),TIPO_COLOR,'tipo',g.tipo)}</div></section>
+  </div>
+  <div class="gx-main">
+    <div class="gx-col">
+      <section class="gx-card"><h3>Responsável pela ação</h3><div class="gx-body">${hbarHTML(rowsR,ST_ORDER,ST_COLOR,'resp',g.resp,'ações')}${legendHTML(ST_ORDER,ST_COLOR,'stAcao',g.stAcao)}</div></section>
+      <section class="gx-card"><h3>Local</h3><div class="gx-body">${hbarHTML(rowsL,tiposL,TIPO_COLOR,'local',g.local,'relatos')}${legendHTML(tiposL,TIPO_COLOR,'tipo',g.tipo)}</div></section>
+    </div>
+    <div class="gx-col">
+      <div class="gx-donuts">
+        <section class="gx-card"><h3>Status do plano de ação</h3><div class="gx-body">${donutHTML(itS,'stAcao',g.stAcao,l=>ST_COLOR[l])}</div></section>
+        <section class="gx-card"><h3>Status do evento</h3><div class="gx-body">${donutHTML(itE,'estado',g.estado,l=>EST_COLOR[l])}</div></section>
+        <section class="gx-card"><h3>Tipo</h3><div class="gx-body">${donutHTML(itC,'classe',g.classe,l=>classeCor[l])}</div></section>
+        <section class="gx-card"><h3>Classificação de risco</h3><div class="gx-body">${donutHTML(itK,'risco',g.risco,l=>RISCO_COLOR[l])}</div></section>
+      </div>
+      <section class="gx-card"><h3>Eventos</h3><div class="gx-body flush"><div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Gerência</th><th>Data do evento</th><th>Class. gravidade</th><th>Título do evento</th>${showRel?'<th>Relatório</th>':''}<th>Local</th><th>Status</th></tr></thead><tbody>
+      ${evRows.slice(0,LIM).map(e=>`<tr class="evr${g.selEv===e.ev?' on':''}" tabindex="0" data-sel="${esc(e.ev)}"><td class="t">${esc(dk(e))}</td><td class="num">${fdate(e.data)}</td><td>${riskPill(e.risco)}</td><td class="t">${esc(e.titulo)||'–'}</td>${showRel?`<td class="t">${esc(e.relato.slice(0,160))}</td>`:''}<td>${esc(e.local)}</td><td><span class="pill ${estLabel[e.estado][1]}">${estLabel[e.estado][0]}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nada com esses filtros.</td></tr>'}
+      </tbody></table></div>${evRows.length>LIM?`<div class="small" style="padding:6px 12px">Mostrando ${LIM} de ${evRows.length}. Use os filtros para refinar.</div>`:''}</div></section>
+      <section class="gx-card"><h3>Ações${selE?` do relato ${esc(selE.ev)}`:''}</h3><div class="gx-body flush">${selE?`<div class="small" style="padding:6px 12px"><button type="button" class="btn ghost" id="gUnsel">Mostrar ações de todos os relatos filtrados</button></div>`:''}<div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Gerência</th><th>Plano de ação</th><th>Responsável</th><th>Status</th><th>Prazo</th><th>Concluída em</th></tr></thead><tbody>
+      ${acRows.slice(0,LIM).map(a=>`<tr><td class="t">${esc(a.gerencia)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill" style="background:color-mix(in srgb,${ST_COLOR[a.st]} 18%,transparent);color:var(--fg)">${esc(a.st)}</span></td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${selE?'Este relato ainda não tem ação definida.':'Nenhuma ação neste filtro.'}</td></tr>`}
+      </tbody></table></div>${acRows.length>LIM?`<div class="small" style="padding:6px 12px">Mostrando ${LIM} de ${acRows.length}.</div>`:''}</div></section>
+    </div>
+  </div></div>`;
+
+  // interações
+  const tb=$('#tabbody');
+  const pick=el=>{const k=el.dataset.pick,v=el.dataset.val;ui.g[k]=ui.g[k]===v?'':v;ui.g.selEv='';render()};
+  tb.onclick=e=>{
+    const p=e.target.closest('[data-pick]');if(p){pick(p);return}
+    const c=e.target.closest('[data-clear]');if(c){ui.g[c.dataset.clear]='';render();return}
+    const r=e.target.closest('[data-sel]');if(r){ui.g.selEv=ui.g.selEv===r.dataset.sel?'':r.dataset.sel;render();return}
+  };
+  tb.onkeydown=e=>{
+    if(e.key!=='Enter'&&e.key!==' ')return;
+    const p=e.target.closest('circle[data-pick]');if(p){e.preventDefault();pick(p);return}
+    const r=e.target.closest('tr[data-sel]');if(r){e.preventDefault();ui.g.selEv=ui.g.selEv===r.dataset.sel?'':r.dataset.sel;render()}
+  };
+  tb.querySelectorAll('[data-g]').forEach(el=>{
+    const h=()=>{ui.g[el.dataset.g]=el.value;ui.g.selEv='';
+      if(el.type==='search'){clearTimeout(tabGraficos.t);tabGraficos.t=setTimeout(()=>{render();const n=document.querySelector('[data-g=q]');n&&(n.focus(),n.setSelectionRange(n.value.length,n.value.length))},250)}else render()};
+    el.addEventListener(el.type==='search'?'input':'change',h);
+  });
+  $('#gReset').onclick=()=>{ui.g=G0();render()};
+  const un=$('#gUnsel');if(un)un.onclick=()=>{ui.g.selEv='';render()};
+  const ds=$('#dayScroll');if(ds)ds.scrollLeft=ds.scrollWidth;
 }
 
 /* ---------- upload ---------- */
