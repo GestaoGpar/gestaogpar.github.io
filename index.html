@@ -193,6 +193,11 @@ body.locked .view{display:none!important}
 .sos-bar label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .sos-bar select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .sos-chart{overflow-x:auto;padding:8px 4px}
+.sos-flt{position:relative}.sos-flt>summary{list-style:none;cursor:pointer;font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:8px 12px;font-weight:600}
+.sos-flt>summary::-webkit-details-marker{display:none}
+.sos-flt .pop{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:min(340px,86vw);max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 10px 30px rgba(0,20,26,.25);display:flex;flex-direction:column;gap:4px}
+.sos-flt label{flex-direction:row;align-items:center;gap:8px;font-weight:400;color:var(--fg);font-size:14px}
+.sos-flt .pop button{align-self:flex-start;margin-bottom:4px}
 .sos-chart svg{display:block;font-family:inherit}
 .sos-chart .tx{fill:var(--fg)}.sos-chart .mu{fill:var(--muted)}.sos-chart .gl{stroke:var(--line)}
 .sos-meta{fill:var(--ch-done)}.sos-real{fill:var(--ch-ok)}
@@ -328,7 +333,7 @@ body.locked .view{display:none!important}
 <main id="viewSos" class="wrap view" hidden>
   <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>SOS Liderança</span></nav>
   <div class="top"><div><h2 class="page-title">SOS Liderança</h2><div class="sub">Abordagens SOS realizadas por líder da GPAR contra a meta mensal.</div></div></div>
-  <div class="sos-bar"><label>Mês<select id="sosMes"></select></label><button class="btn" type="button" id="sosMetas">Definir metas</button><span class="small" id="sosInfo"></span></div>
+  <div class="sos-bar"><label>Mês<select id="sosMes"></select></label><details class="sos-flt" id="sosFlt"><summary id="sosFltS">Pessoas no gráfico</summary><div class="pop" id="sosFltL"></div></details><button class="btn" type="button" id="sosMetas">Definir metas</button><button class="btn ghost" type="button" id="sosDl">Baixar gráfico (PNG)</button><span class="small" id="sosInfo"></span></div>
   <section class="panel"><div id="sosChart"></div></section>
   <section class="panel"><div class="tw" id="sosTable"></div></section>
 </main>
@@ -991,24 +996,48 @@ function sosRows(mes){
   for(const r of all){nm[lk(r.lider)]=r.lider;if(mesKey(r.data)===mes)cnt[lk(r.lider)]=(cnt[lk(r.lider)]||0)+1}
   const mm=metasMap(),keys=new Set([...Object.keys(cnt),...Object.keys(mm).filter(k=>mm[k].meta>0&&nm[k])]);
   const rows=[...keys].map(k=>({k,nome:(mm[k]&&mm[k].nome)||nomeAuto(nm[k]||k),meta:+(mm[k]&&mm[k].meta)||0,real:cnt[k]||0}));
-  rows.sort((a,b)=>a.meta-b.meta||b.real-a.real||a.nome.localeCompare(b.nome,'pt'));
+  rows.sort((a,b)=>b.meta-a.meta||b.real-a.real||a.nome.localeCompare(b.nome,'pt'));
   return rows;
 }
-function sosChartSVG(rows,title){
-  const n=rows.length,bw=34,step=64,L=40,T=44,H=250,B=70,W=Math.max(L+n*step+10,560);
+const SOS_X={tx:'#10272e',mu:'#4a5b61',gl:'#d3dce0',meta:'#003B4A',real:'#00A799'};
+function sosChartSVG(rows,title,X){
+  const cT=X?` fill="${X.tx}"`:' class="tx"',cM=X?` fill="${X.mu}"`:' class="mu"',cG=X?` stroke="${X.gl}"`:' class="gl"',cMeta=X?` fill="${X.meta}"`:' class="sos-meta"',cReal=X?` fill="${X.real}"`:' class="sos-real"',ff=X?' font-family="Open Sans,Arial,sans-serif"':'';
+  const n=rows.length,bw=34,step=64,L=40,T=44,H=250,B=60,W=Math.max(L+n*step+10,560);
   const top=Math.max(5,...rows.map(r=>r.meta+r.real)),tick=top>60?20:top>25?10:5,mx=Math.ceil(top/tick)*tick,sy=v=>T+H-(v/mx)*H;
-  let o=`<svg width="${W}" height="${T+H+B}" viewBox="0 0 ${W} ${T+H+B}" role="img" aria-label="${esc(title)}"><text class="tx" x="${W/2}" y="24" text-anchor="middle" font-size="16" font-weight="700">${esc(title)}</text>`;
-  for(let v=0;v<=mx;v+=tick)o+=`<line class="gl" x1="${L}" x2="${W-6}" y1="${sy(v)}" y2="${sy(v)}"/><text class="mu" x="${L-8}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`;
+  let o=`<svg${X?' xmlns="http://www.w3.org/2000/svg"':''}${ff} width="${W}" height="${T+H+B}" viewBox="0 0 ${W} ${T+H+B}" role="img" aria-label="${esc(title)}"><text${cT} x="${W/2}" y="24" text-anchor="middle" font-size="16" font-weight="700">${esc(title)}</text>`;
+  for(let v=0;v<=mx;v+=tick)o+=`<line${cG} x1="${L}" x2="${W-6}" y1="${sy(v)}" y2="${sy(v)}"/><text${cM} x="${L-8}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`;
   rows.forEach((r,i)=>{
     const x=L+i*step+(step-bw)/2,cx=x+bw/2;
-    if(r.meta>0)o+=`<rect class="sos-meta" x="${x}" y="${sy(r.meta)}" width="${bw}" height="${sy(0)-sy(r.meta)}"><title>${esc(r.nome)}: meta ${r.meta}</title></rect><text x="${cx}" y="${(sy(r.meta)+sy(0))/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.meta}</text>`;
-    if(r.real>0){const y0=sy(r.meta+r.real),h=sy(r.meta)-y0;o+=`<rect class="sos-real" x="${x}" y="${y0}" width="${bw}" height="${h}"><title>${esc(r.nome)}: realizado ${r.real}</title></rect><text x="${cx}" y="${y0+h/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.real}</text>`}
+    if(r.meta>0)o+=`<rect${cMeta} x="${x}" y="${sy(r.meta)}" width="${bw}" height="${sy(0)-sy(r.meta)}"><title>${esc(r.nome)}: meta ${r.meta}</title></rect><text x="${cx}" y="${(sy(r.meta)+sy(0))/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.meta}</text>`;
+    if(r.real>0){const y0=sy(r.meta+r.real),h=sy(r.meta)-y0;o+=`<rect${cReal} x="${x}" y="${y0}" width="${bw}" height="${h}"><title>${esc(r.nome)}: realizado ${r.real}</title></rect><text x="${cx}" y="${y0+h/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.real}</text>`}
     const p=r.nome.split(' '),l1=p[0],l2=p.slice(1).join(' ');
-    o+=`<text class="mu" x="${cx}" y="${T+H+18}" text-anchor="middle" font-size="10.5">${esc(l1)}</text><text class="mu" x="${cx}" y="${T+H+31}" text-anchor="middle" font-size="10.5">${esc(l2)}</text>`;
+    o+=`<text${cM} x="${cx}" y="${T+H+18}" text-anchor="middle" font-size="10.5">${esc(l1)}</text><text${cM} x="${cx}" y="${T+H+31}" text-anchor="middle" font-size="10.5">${esc(l2)}</text>`;
   });
-  return o+'</svg>';
+  return (X?o.replace('<text','<rect width="100%" height="100%" fill="#ffffff"/><text'):o)+'</svg>';
 }
 let sosMes='';
+const EXK='hubgpar.sosEx';
+const exGet=()=>{try{return JSON.parse(localStorage.getItem(EXK)||'{}')}catch(e){return{}}};
+const exSet=o=>{try{localStorage.setItem(EXK,JSON.stringify(o))}catch(e){}};
+let exMem=exGet();
+const sosVisible=mes=>sosRows(mes).filter(r=>!(exMem[mes]||[]).includes(r.k));
+function sosDownload(){
+  const mes=sosMes;if(!mes)return;
+  const rows=sosVisible(mes);if(!rows.length)return;
+  const title='SOS Liderança - '+mesNome(mes)+': Meta x Realizado';
+  let svg=sosChartSVG(rows,title,SOS_X);
+  // legenda dentro da imagem
+  const W=+svg.match(/ width="(\d+)"/)[1],Hh=+svg.match(/ height="(\d+)"/)[1];
+  svg=svg.replace(/ width="\d+" height="\d+" viewBox="[^"]*"/,` width="${W}" height="${Hh+30}" viewBox="0 0 ${W} ${Hh+30}"`).replace('</svg>',`<rect x="${W/2-70}" y="${Hh+8}" width="11" height="11" fill="${SOS_X.meta}"/><text x="${W/2-54}" y="${Hh+18}" font-size="13" fill="${SOS_X.tx}">META</text><rect x="${W/2+2}" y="${Hh+8}" width="11" height="11" fill="${SOS_X.real}"/><text x="${W/2+18}" y="${Hh+18}" font-size="13" fill="${SOS_X.tx}">REALIZADO</text></svg>`);
+  const img=new Image(),sc=3;
+  img.onload=()=>{
+    const c=document.createElement('canvas');c.width=W*sc;c.height=(Hh+30)*sc;
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='SOS Lideranca '+mes+'.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)},'image/png');
+  };
+  img.onerror=()=>{$('#sosInfo').textContent='Não foi possível gerar a imagem neste navegador.'};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
 function renderSos(){
   const t=$('#tileSos'),sel=$('#sosMes');if(!t||!sel)return;
   const data=store.sos?.data||[];
@@ -1019,14 +1048,24 @@ function renderSos(){
   }
   if(!meses.includes(sosMes))sosMes=meses[0];
   sel.innerHTML=meses.map(m=>`<option value="${m}"${m===sosMes?' selected':''}>${mesLabel(m)}</option>`).join('');
-  const rows=sosRows(sosMes),tot=rows.reduce((a,r)=>a+r.real,0),tm=rows.reduce((a,r)=>a+r.meta,0);
+  const allRows=sosRows(sosMes),hid=exMem[sosMes]||[],rows=allRows.filter(r=>!hid.includes(r.k)),tot=rows.reduce((a,r)=>a+r.real,0),tm=rows.reduce((a,r)=>a+r.meta,0);
   const nUlt=data.filter(r=>mesKey(r.data)===meses[0]).length;
   t.innerHTML=`<b>${nUlt}</b> SOS realizados em ${mesNome(meses[0]).toLowerCase()}<br><span style="opacity:.8">Só GPAR. Dados de ${new Date(store.sos.loadedAt).toLocaleDateString('pt-BR')}</span>`;
+  $('#sosFltS').textContent=hid.length?`Pessoas no gráfico (${hid.length} oculta${hid.length>1?'s':''})`:'Pessoas no gráfico';
+  const fl=$('#sosFltL');
+  if(!fl.contains(document.activeElement)||!fl.children.length)fl.innerHTML=`<button class="btn ghost" type="button" id="sosShowAll">Mostrar todos</button>`+[...allRows].sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(r=>`<label><input type="checkbox" data-k="${esc(r.k)}"${hid.includes(r.k)?'':' checked'}> ${esc(r.nome)} <span class="small">(${r.real})</span></label>`).join('');
   $('#sosInfo').textContent=`${tot} realizados${tm?` de ${tm} de meta (${Math.round(tot/tm*100)}%)`:' (nenhuma meta definida)'} · só GPAR`;
   $('#sosChart').innerHTML=`<div class="sos-chart">${sosChartSVG(rows,'SOS Liderança - '+mesNome(sosMes)+': Meta x Realizado')}</div><div class="sos-leg"><span><i class="sos-meta"></i>META</span><span><i class="sos-real"></i>REALIZADO</span></div>`;
   $('#sosTable').innerHTML=`<table><thead><tr><th>Líder</th><th class="num">Meta</th><th class="num">Realizado</th><th class="num">Cumprimento</th></tr></thead><tbody>${[...rows].sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(r=>`<tr><td class="t">${esc(r.nome)}</td><td class="num">${r.meta||'–'}</td><td class="num">${r.real}</td><td class="num">${r.meta?Math.round(r.real/r.meta*100)+'%':'–'}</td></tr>`).join('')}</tbody></table>`;
 }
-$('#sosMes').onchange=e=>{sosMes=e.target.value;renderSos()};
+$('#sosMes').onchange=e=>{sosMes=e.target.value;$('#sosFltL').innerHTML='';renderSos()};
+$('#sosFltL').addEventListener('change',e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  const set=new Set(exMem[sosMes]||[]);e.target.checked?set.delete(k):set.add(k);
+  exMem[sosMes]=[...set];exSet(exMem);renderSos();
+});
+$('#sosFltL').addEventListener('click',e=>{if(e.target.id==='sosShowAll'){exMem[sosMes]=[];exSet(exMem);$('#sosFltL').innerHTML='';renderSos()}});
+$('#sosDl').onclick=sosDownload;
 function openMetas(){
   const data=store.sos?.data||[];
   if(!data.length){$('#sosInfo').textContent='Envie primeiro a planilha de SOS pelo cadeado.';return}
