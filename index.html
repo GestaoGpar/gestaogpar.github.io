@@ -188,7 +188,22 @@ tr.sub td{background:var(--bg);padding:10px 14px}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 ul.plain{margin:0;padding-left:18px}
 .small{font-size:12.5px;color:var(--muted)}
-body.locked .view{display:none!important}body.locked #lockBox{display:none}
+body.locked .view{display:none!important}
+.sos-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.sos-bar label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.sos-bar select{font:inherit;color:var(--fg);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.sos-chart{overflow-x:auto;padding:8px 4px}
+.sos-chart svg{display:block;font-family:inherit}
+.sos-chart .tx{fill:var(--fg)}.sos-chart .mu{fill:var(--muted)}.sos-chart .gl{stroke:var(--line)}
+.sos-meta{fill:var(--ch-done)}.sos-real{fill:var(--ch-ok)}
+.sos-leg{display:flex;gap:16px;justify-content:center;font-size:13px;color:var(--fg);margin-top:4px}
+.sos-leg i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+.sos-leg i.sos-meta{background:var(--ch-done)}.sos-leg i.sos-real{background:var(--ch-ok)}
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr);gap:8px 10px;align-items:center;font-size:14px}
+.mgrid input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;min-width:0}
+.mgrid .h{font-size:12px;font-weight:700;color:var(--muted)}
+.mbox.wide{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
+@media(max-width:560px){.mgrid{grid-template-columns:1fr 80px}.mgrid .nm,.mgrid .h:nth-child(3){display:none}}body.locked #lockBox{display:none}
 .gate{max-width:420px;margin:48px auto;display:flex;flex-direction:column;gap:12px}
 </style>
 </head>
@@ -224,6 +239,53 @@ body.locked .view{display:none!important}body.locked #lockBox{display:none}
   </form>
 </main>
 
+<div class="modal" id="upModal" hidden role="dialog" aria-modal="true" aria-labelledby="upT">
+  <div class="mbox wide">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="upT">Atualizar dados</h2><button class="btn ghost" type="button" id="upClose">Fechar</button></div>
+  <section id="uploadPanel" aria-label="Atualizar arquivos">
+    <div class="upload">
+      <div class="drop" id="dropEvents" data-kind="events">
+        <b>1. Eventos e ações vinculadas (Excel)</b>
+        <span class="meta" id="metaEvents">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropActions" data-kind="actions">
+        <b>2. Ações (export CSV ou Excel)</b>
+        <span class="meta" id="metaActions">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropSos" data-kind="sos">
+        <b>4. SOS Liderança (Excel do SharePoint)</b>
+        <span class="meta" id="metaSos">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropInfo" data-kind="info">
+        <b>3. Eventos com risco (CSV, opcional)</b>
+        <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
+      <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+      <button class="btn" id="pick" type="button">Escolher arquivos</button>
+      <span class="small">Selecione todos de uma vez, com qualquer nome (o número no final da exportação não importa). O app identifica o tipo pelo conteúdo e substitui o anterior do mesmo tipo.</span>
+      <button class="btn ghost" id="clear" type="button" style="margin-left:auto">Limpar dados</button>
+    </div>
+    <div class="small" id="pubNote" style="margin-top:8px" hidden>Os arquivos enviados aqui são publicados no GitHub e aparecem para todos em cerca de 1 minuto.</div>
+    <div id="status" style="margin-top:10px" hidden></div>
+  </section>
+
+    <div class="row" style="justify-content:space-between;align-items:center"><span class="small" id="upWho"></span><button class="btn ghost" type="button" id="upLogout">Sair do modo edição</button></div>
+  </div>
+</div>
+
+<div class="modal" id="metaModal" hidden role="dialog" aria-modal="true" aria-labelledby="metaT">
+  <div class="mbox wide">
+    <h2 id="metaT">Metas de SOS por líder</h2>
+    <div class="small">Meta mensal de abordagens de cada líder (vale para todos os meses). O nome no gráfico é opcional e aparece embaixo da barra.</div>
+    <div class="row" style="justify-content:flex-start;align-items:center;flex-wrap:wrap"><label style="flex-direction:row;align-items:center;gap:8px">Meta para todos<input id="mAll" type="number" min="0" style="width:80px"></label><button class="btn ghost" type="button" id="mAllBtn">Aplicar a todos</button></div>
+    <div class="mgrid" id="mGrid"></div>
+    <div id="mMsg" class="msg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" id="mCancel">Cancelar</button><button class="btn" type="button" id="mSave">Salvar metas</button></div>
+  </div>
+</div>
+
 <main id="viewHome" class="wrap view">
   <div><h2 class="page-title">Escolha um painel</h2><div class="sub">Indicadores da GPAR reunidos em um só lugar.</div></div>
   <div class="tiles">
@@ -235,7 +297,14 @@ body.locked .view{display:none!important}body.locked #lockBox{display:none}
       <span class="go">Abrir painel →</span>
       <span class="bar-hover"></span>
     </a>
-    <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
+    <a class="tile" href="#sos-lideranca">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+      <h3>SOS Liderança</h3>
+      <p>Meta x realizado de abordagens SOS por líder da GPAR.</p>
+      <div class="stat" id="tileSos">Nenhum dado carregado ainda.</div>
+      <span class="go">Abrir painel →</span>
+      <span class="bar-hover"></span>
+    </a>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
@@ -253,32 +322,15 @@ body.locked .view{display:none!important}body.locked #lockBox{display:none}
 
   <div class="small" id="viewerInfo" hidden></div>
 
-  <section class="panel" id="uploadPanel" aria-label="Atualizar arquivos">
-    <div class="upload">
-      <div class="drop" id="dropEvents" data-kind="events">
-        <b>1. Eventos e ações vinculadas (Excel)</b>
-        <span class="meta" id="metaEvents">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropActions" data-kind="actions">
-        <b>2. Ações (export CSV ou Excel)</b>
-        <span class="meta" id="metaActions">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropInfo" data-kind="info">
-        <b>3. Eventos com risco (CSV, opcional)</b>
-        <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
-      <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
-      <button class="btn" id="pick" type="button">Escolher arquivos</button>
-      <span class="small">ou arraste os arquivos para cima desta faixa. O app identifica qual é qual e substitui o anterior do mesmo tipo.</span>
-      <button class="btn ghost" id="clear" type="button" style="margin-left:auto">Limpar dados</button>
-    </div>
-    <div class="small" id="pubNote" style="margin-top:8px" hidden>Os arquivos enviados aqui são publicados no GitHub e aparecem para todos em cerca de 1 minuto.</div>
-    <div id="status" style="margin-top:10px" hidden></div>
-  </section>
-
   <div id="content"></div>
+</main>
+
+<main id="viewSos" class="wrap view" hidden>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>SOS Liderança</span></nav>
+  <div class="top"><div><h2 class="page-title">SOS Liderança</h2><div class="sub">Abordagens SOS realizadas por líder da GPAR contra a meta mensal.</div></div></div>
+  <div class="sos-bar"><label>Mês<select id="sosMes"></select></label><button class="btn" type="button" id="sosMetas">Definir metas</button><span class="small" id="sosInfo"></span></div>
+  <section class="panel"><div id="sosChart"></div></section>
+  <section class="panel"><div class="tw" id="sosTable"></div></section>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -399,8 +451,21 @@ function parseActions(rows,hi){
   }
   return out;
 }
+function parseSos(rows,hi){
+  const head=rows[hi].map(c=>norm(c));
+  const iL=head.indexOf('lider'),iD=head.findIndex(h=>h==='data e hora'),iA=head.findIndex(h=>h.startsWith('gerencia e area')),iI=head.indexOf('id'),iT=head.indexOf('titulo');
+  const out=[];
+  for(const r of rows.slice(hi+1)){
+    const area=txt(r[iA]);if(!/GPAR/i.test(area))continue;
+    const lider=txt(r[iL]),data=pdate(r[iD]);if(!lider||data==null)continue;
+    out.push({id:txt(r[iI]),lider,data,titulo:txt(r[iT])});
+  }
+  return out;
+}
 async function readFile(file){
   const rows=await fileToTable(file);
+  const hs=findHeader(rows,'lider');
+  if(hs>=0&&rows[hs].some(c=>norm(c).startsWith('gerencia e area')))return{kind:'sos',data:parseSos(rows,hs),name:file.name};
   let hi=findHeader(rows,'id do evento');
   if(hi>=0){
     if(findHeader(rows,'titulo do evento')>=0)return{kind:'info',v:2,data:parseInfo(rows,hi),name:file.name};
@@ -418,7 +483,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -504,7 +569,7 @@ const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
 function renderMeta(){
   if(typeof renderViewerInfo==='function'&&M.mode==='repo')renderViewerInfo();
-  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo']]){
+  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos']]){
     const s=store[k];
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
@@ -877,7 +942,7 @@ function tabGraficos(){
 
 /* ---------- upload ---------- */
 async function handleFiles(files){
-  if(M.mode==='repo'&&!M.token){openLogin();return}
+  if(M.mode==='repo'&&!M.token){M.after=null;openLogin();return}
   setStatus('Lendo arquivos…');
   const done=[];
   for(const f of files){
@@ -894,28 +959,109 @@ async function handleFiles(files){
         const ok=await dbSet(r.kind,store[r.kind]);
         if(!ok)extra=' (não foi possível salvar no navegador, vale só até fechar)';
       }
-      done.push((r.kind==='events'?'Eventos':r.kind==='info'?'Risco':'Ações')+': '+r.data.length+' linhas'+extra);
+      done.push((r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
     }catch(e){setStatus(e.message||String(e),'err');console.error(e);render();return}
   }
-  build();render();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
+  build();render();renderSos();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
 }
 $('#pick').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null};await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
 
+/* ---------- SOS Liderança ---------- */
+const MES_N=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const mesKey=t=>{const d=new Date(t);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')};
+const mesNome=k=>{const m=MES_N[+k.split('-')[1]-1];return m[0].toUpperCase()+m.slice(1)};
+const mesLabel=k=>mesNome(k)+' de '+k.split('-')[0];
+const PART=new Set(['de','da','do','das','dos','e']);
+function nomeAuto(l){
+  l=l.replace(/\(.*?\)/g,'').trim();
+  if(!l.includes(','))return l.toUpperCase();
+  const [sob,giv]=l.split(',').map(x=>x.trim()),g=giv.split(/\s+/).filter(Boolean),s1=sob.split(/\s+/)[0];
+  const g2=g.slice(1).find(t=>!PART.has(t.toLowerCase())&&t.length>1);
+  return (g[0]+' '+(g2||s1)).toUpperCase();
+}
+const lk=l=>norm(l);
+const metasMap=()=>(store.metas&&store.metas.data)||{};
+function sosRows(mes){
+  const all=store.sos?.data||[],cnt={},nm={};
+  for(const r of all){nm[lk(r.lider)]=r.lider;if(mesKey(r.data)===mes)cnt[lk(r.lider)]=(cnt[lk(r.lider)]||0)+1}
+  const mm=metasMap(),keys=new Set([...Object.keys(cnt),...Object.keys(mm).filter(k=>mm[k].meta>0&&nm[k])]);
+  const rows=[...keys].map(k=>({k,nome:(mm[k]&&mm[k].nome)||nomeAuto(nm[k]||k),meta:+(mm[k]&&mm[k].meta)||0,real:cnt[k]||0}));
+  rows.sort((a,b)=>a.meta-b.meta||b.real-a.real||a.nome.localeCompare(b.nome,'pt'));
+  return rows;
+}
+function sosChartSVG(rows,title){
+  const n=rows.length,bw=34,step=64,L=40,T=44,H=250,B=70,W=Math.max(L+n*step+10,560);
+  const top=Math.max(5,...rows.map(r=>r.meta+r.real)),tick=top>60?20:top>25?10:5,mx=Math.ceil(top/tick)*tick,sy=v=>T+H-(v/mx)*H;
+  let o=`<svg width="${W}" height="${T+H+B}" viewBox="0 0 ${W} ${T+H+B}" role="img" aria-label="${esc(title)}"><text class="tx" x="${W/2}" y="24" text-anchor="middle" font-size="16" font-weight="700">${esc(title)}</text>`;
+  for(let v=0;v<=mx;v+=tick)o+=`<line class="gl" x1="${L}" x2="${W-6}" y1="${sy(v)}" y2="${sy(v)}"/><text class="mu" x="${L-8}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`;
+  rows.forEach((r,i)=>{
+    const x=L+i*step+(step-bw)/2,cx=x+bw/2;
+    if(r.meta>0)o+=`<rect class="sos-meta" x="${x}" y="${sy(r.meta)}" width="${bw}" height="${sy(0)-sy(r.meta)}"><title>${esc(r.nome)}: meta ${r.meta}</title></rect><text x="${cx}" y="${(sy(r.meta)+sy(0))/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.meta}</text>`;
+    if(r.real>0){const y0=sy(r.meta+r.real),h=sy(r.meta)-y0;o+=`<rect class="sos-real" x="${x}" y="${y0}" width="${bw}" height="${h}"><title>${esc(r.nome)}: realizado ${r.real}</title></rect><text x="${cx}" y="${y0+h/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.real}</text>`}
+    const p=r.nome.split(' '),l1=p[0],l2=p.slice(1).join(' ');
+    o+=`<text class="mu" x="${cx}" y="${T+H+18}" text-anchor="middle" font-size="10.5">${esc(l1)}</text><text class="mu" x="${cx}" y="${T+H+31}" text-anchor="middle" font-size="10.5">${esc(l2)}</text>`;
+  });
+  return o+'</svg>';
+}
+let sosMes='';
+function renderSos(){
+  const t=$('#tileSos'),sel=$('#sosMes');if(!t||!sel)return;
+  const data=store.sos?.data||[];
+  const meses=[...new Set(data.map(r=>mesKey(r.data)))].sort().reverse();
+  if(!meses.length){
+    t.textContent='Nenhum dado carregado ainda.';sel.innerHTML='';$('#sosInfo').textContent='';
+    $('#sosChart').innerHTML='<div class="empty">Ainda não há dados de SOS. '+(M.mode==='repo'?'Quem atualiza o painel entra pelo cadeado no canto superior direito.':'Use o cadeado no canto superior direito para enviar a planilha de SOS.')+'</div>';$('#sosTable').innerHTML='';return;
+  }
+  if(!meses.includes(sosMes))sosMes=meses[0];
+  sel.innerHTML=meses.map(m=>`<option value="${m}"${m===sosMes?' selected':''}>${mesLabel(m)}</option>`).join('');
+  const rows=sosRows(sosMes),tot=rows.reduce((a,r)=>a+r.real,0),tm=rows.reduce((a,r)=>a+r.meta,0);
+  const nUlt=data.filter(r=>mesKey(r.data)===meses[0]).length;
+  t.innerHTML=`<b>${nUlt}</b> SOS realizados em ${mesNome(meses[0]).toLowerCase()}<br><span style="opacity:.8">Só GPAR. Dados de ${new Date(store.sos.loadedAt).toLocaleDateString('pt-BR')}</span>`;
+  $('#sosInfo').textContent=`${tot} realizados${tm?` de ${tm} de meta (${Math.round(tot/tm*100)}%)`:' (nenhuma meta definida)'} · só GPAR`;
+  $('#sosChart').innerHTML=`<div class="sos-chart">${sosChartSVG(rows,'SOS Liderança - '+mesNome(sosMes)+': Meta x Realizado')}</div><div class="sos-leg"><span><i class="sos-meta"></i>META</span><span><i class="sos-real"></i>REALIZADO</span></div>`;
+  $('#sosTable').innerHTML=`<table><thead><tr><th>Líder</th><th class="num">Meta</th><th class="num">Realizado</th><th class="num">Cumprimento</th></tr></thead><tbody>${[...rows].sort((a,b)=>a.nome.localeCompare(b.nome,'pt')).map(r=>`<tr><td class="t">${esc(r.nome)}</td><td class="num">${r.meta||'–'}</td><td class="num">${r.real}</td><td class="num">${r.meta?Math.round(r.real/r.meta*100)+'%':'–'}</td></tr>`).join('')}</tbody></table>`;
+}
+$('#sosMes').onchange=e=>{sosMes=e.target.value;renderSos()};
+function openMetas(){
+  const data=store.sos?.data||[];
+  if(!data.length){$('#sosInfo').textContent='Envie primeiro a planilha de SOS pelo cadeado.';return}
+  const nm={};for(const r of data)nm[lk(r.lider)]=r.lider;
+  const mm=metasMap(),keys=Object.keys(nm).sort((a,b)=>nomeAuto(nm[a]).localeCompare(nomeAuto(nm[b]),'pt'));
+  $('#mGrid').innerHTML='<div class="h">Líder (planilha)</div><div class="h">Meta mensal</div><div class="h nm">Nome no gráfico</div>'+keys.map(k=>`<div>${esc(nm[k].replace(/\(.*?\)/g,'').trim())}</div><input type="number" min="0" data-k="${esc(k)}" data-f="meta" value="${mm[k]?mm[k].meta:''}" aria-label="Meta de ${esc(nm[k])}"><input class="nm" data-k="${esc(k)}" data-f="nome" value="${esc((mm[k]&&mm[k].nome)||'')}" placeholder="${esc(nomeAuto(nm[k]))}" aria-label="Nome de ${esc(nm[k])} no gráfico">`).join('');
+  $('#mMsg').hidden=true;$('#metaModal').hidden=false;
+}
+$('#sosMetas').onclick=()=>{ if(M.mode==='repo'&&!M.token){M.after=openMetas;openLogin()}else openMetas() };
+$('#mCancel').onclick=()=>{$('#metaModal').hidden=true};
+$('#metaModal').addEventListener('click',e=>{if(e.target.id==='metaModal')$('#metaModal').hidden=true});
+$('#mAllBtn').onclick=()=>{const v=$('#mAll').value;if(v==='')return;document.querySelectorAll('#mGrid input[data-f="meta"]').forEach(i=>i.value=v)};
+$('#mSave').onclick=async()=>{
+  const out={},msg=$('#mMsg'),btn=$('#mSave');
+  document.querySelectorAll('#mGrid input').forEach(i=>{const k=i.dataset.k;(out[k]??={meta:0,nome:''});if(i.dataset.f==='meta')out[k].meta=Math.max(0,Math.round(+i.value||0));else out[k].nome=i.value.trim().toUpperCase()});
+  for(const k of Object.keys(out))if(!out[k].meta&&!out[k].nome)delete out[k];
+  btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
+  store.metas={name:'metas',loadedAt:Date.now(),v:1,data:out};
+  let ok=true;
+  if(M.mode==='repo'){const r=await publishKind('metas');if(!r.ok){ok=false;msg.className='msg err';msg.textContent=r.msg}}
+  else await dbSet('metas',store.metas);
+  btn.disabled=false;
+  if(ok){$('#metaModal').hidden=true;renderSos()}
+};
+
 function route(){
-  const k=location.hash==='#gestao-relatos'?'relatos':'home';
-  $('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';
+  const k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':'home';
+  $('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco'}};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -954,11 +1100,11 @@ const LOCK_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const OPEN_ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 7.5-2"/></svg>';
 function renderLock(){
   const on=!!M.token;
-  $('#lockBox').hidden=M.mode!=='repo';
-  const b=$('#lockBtn');b.innerHTML=on?OPEN_ICON:LOCK_ICON;b.setAttribute('aria-pressed',String(on));
-  const t=on?'Sair do modo edição':'Entrar para atualizar os dados';b.title=t;b.setAttribute('aria-label',t);
+  $('#lockBox').hidden=false;
+  const b=$('#lockBtn');b.innerHTML=on||M.mode!=='repo'?OPEN_ICON:LOCK_ICON;b.setAttribute('aria-pressed',String(on));
+  const t=on||M.mode!=='repo'?'Atualizar dados':'Entrar para atualizar os dados';b.title=t;b.setAttribute('aria-label',t);
   $('#lockTag').hidden=!on;
-  $('#uploadPanel').hidden=M.mode==='repo'&&!on;
+  $('#upLogout').hidden=M.mode!=='repo';
   $('#pubNote').hidden=M.mode!=='repo';
   $('#clear').hidden=M.mode==='repo';
   renderViewerInfo();
@@ -1004,16 +1150,22 @@ function apiErr(c){
   if(c===403||c===404)return'O token não tem permissão de escrita neste repositório, ou o repositório/branch do config.json está errado.';
   return'O GitHub recusou a publicação (código '+c+').';
 }
-$('#lockBtn').onclick=()=>{ if(M.token){M.token=null;renderLock();render();setStatus('')}else openLogin() };
+const openUp=()=>{$('#upModal').hidden=false;setStatus('')};
+const closeUp=()=>{$('#upModal').hidden=true};
+M.after=null;
+$('#lockBtn').onclick=()=>{ if(M.mode!=='repo'||M.token)openUp();else{M.after=null;openLogin()} };
+$('#upClose').onclick=closeUp;
+$('#upModal').addEventListener('click',e=>{if(e.target.id==='upModal')closeUp()});
+$('#upLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos()};
 $('#lgCancel').onclick=closeLogin;
 $('#loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')closeLogin()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#loginModal').hidden)closeLogin()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#loginModal').hidden)closeLogin();else if(!$('#metaModal').hidden)$('#metaModal').hidden=true;else if(!$('#upModal').hidden)closeUp()}});
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const ok=$('#lgOk'),msg=$('#lgMsg');ok.disabled=true;ok.textContent='Entrando…';msg.hidden=true;
   try{
     M.token=await unlockToken($('#lgUser').value,$('#lgPass').value);
-    closeLogin();renderLock();render();
+    closeLogin();renderLock();render();renderSos();const fn=M.after;M.after=null;(fn||openUp)();
   }catch(err){
     await new Promise(r=>setTimeout(r,700));
     msg.textContent='Usuário ou senha incorretos.';msg.hidden=false;$('#lgPass').select();
@@ -1029,7 +1181,7 @@ async function loadRepoData(){
 const SS='hubgpar.vk';
 function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
 async function enterHub(key){
-  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();
+  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();
 }
 $('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -1054,9 +1206,9 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.actions=(await dbGet('actions'))||null;
+    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.actions=(await dbGet('actions'))||null;
   }
-  renderLock();build();render();
+  renderLock();build();render();renderSos();
 })();
 })();
 </script>
