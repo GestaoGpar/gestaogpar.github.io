@@ -1,0 +1,10 @@
+{
+  "repo": "GestaoGpar/gestaogpar.github.io",
+  "branch": "main",
+  "pasta": "data",
+  "auth": {
+    "salt": "6d6B+yiPVexT/Dg6QqTK0w==",
+    "iter": 600000,
+    "data": "bh+Ftv9MOszCntIkJUK0d60w6OWQ5bG5SW4NOaDcqYeFkroPf0gGl91vQyZLSui4MvCEec3/64hI60cZ8AXuuJN9KlG2PhZjqNVG0I18Nb6T/WyPWovpLzzSh98+t4du+jj0wWgqP0jvHKOS86Q3gaEsoiEiCuFZBg=="
+  }
+}
