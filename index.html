@@ -188,6 +188,8 @@ tr.sub td{background:var(--bg);padding:10px 14px}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 ul.plain{margin:0;padding-left:18px}
 .small{font-size:12.5px;color:var(--muted)}
+body.locked .view{display:none!important}body.locked #lockBox{display:none}
+.gate{max-width:420px;margin:48px auto;display:flex;flex-direction:column;gap:12px}
 </style>
 </head>
 <body>
@@ -210,6 +212,17 @@ ul.plain{margin:0;padding-left:18px}
     <div class="row"><button class="btn ghost" type="button" id="lgCancel">Cancelar</button><button class="btn" type="submit" id="lgOk">Entrar</button></div>
   </form>
 </div>
+
+<main id="gate" class="wrap" hidden>
+  <form class="mbox gate" id="gateForm" style="position:static">
+    <h2 id="gateT" style="margin:0">Acesso restrito</h2>
+    <div class="sub">Informe o usuário e a senha de acesso ao HUB.</div>
+    <label>Usuário<input id="gtUser" name="username" autocomplete="username" required></label>
+    <label>Senha<input id="gtPass" name="password" type="password" autocomplete="current-password" required></label>
+    <div id="gtMsg" class="msg err" role="alert" hidden></div>
+    <button class="btn" type="submit" id="gtOk">Entrar</button>
+  </form>
+</main>
 
 <main id="viewHome" class="wrap view">
   <div><h2 class="page-title">Escolha um painel</h2><div class="sub">Indicadores da GPAR reunidos em um só lugar.</div></div>
@@ -415,7 +428,8 @@ function actState(a,today){
   const tempo=a.status==='Completo'?days(a.inicio,a.conclusao):null;
   const idade=fechada?null:days(a.inicio,today);
   const atraso=fechada?(a.status==='Completo'&&a.conclusao&&prazo?Math.max(0,Math.round((a.conclusao-prazo)/DAY)):0):(prazo&&today>prazo?Math.round((today-prazo)/DAY):0);
-  return{...a,prazoVig:prazo,fechada,tempo,idade,atraso,fim};
+  const stx=(!fechada&&prazo&&today>prazo)?'Atrasado':a.status;
+  return{...a,prazoVig:prazo,fechada,tempo,idade,atraso,fim,stx};
 }
 function build(){
   if(!store.events||!store.actions){model=null;return}
@@ -480,7 +494,7 @@ const f0=v=>v==null?'–':String(Math.round(v));
 const f1=v=>v==null?'–':(Math.round(v*10)/10).toString().replace('.',',');
 
 /* ---------- UI ---------- */
-const ui={tab:'relatos',f:{tipo:'',local:'',risco:'',estado:'aberto',q:'',de:'',ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
+const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:'',ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
 const PS=100;
 const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],concluido:['Concluído','p-ok']};
 const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
@@ -495,7 +509,7 @@ function renderMeta(){
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
 }
-const BASE_F=()=>({tipo:'',local:'',risco:'',estado:'',q:'',de:'',ate:''});
+const BASE_F=()=>({tipo:'',local:'',relPor:'',risco:'',estado:'',q:'',de:'',ate:''});
 const BASE_A=()=>({estado:'',fonte:'',q:'',tipoVinc:'',ids:null});
 function go(key){
   const D={
@@ -563,7 +577,7 @@ function bindFilters(tab,obj){
 
 const dUTC=v=>{const [y,m,d]=v.split('-').map(Number);return Date.UTC(y,m-1,d)};
 function filterEvents(f){
-  return model.events.filter(e=>(!f.tipo||e.tipo===f.tipo)&&(!f.local||e.local===f.local)&&(!f.risco||e.risco===f.risco)&&(!f.estado||e.estado===f.estado)&&(!f.de||(e.data!=null&&e.data>=dUTC(f.de)))&&(!f.ate||(e.data!=null&&e.data<dUTC(f.ate)+864e5))&&(!f.q||norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome+' '+a.resp).join(' ')).includes(norm(f.q))));
+  return model.events.filter(e=>(!f.tipo||e.tipo===f.tipo)&&(!f.local||e.local===f.local)&&(!f.relPor||e.relatadoPor===f.relPor)&&(!f.risco||e.risco===f.risco)&&(!f.estado||e.estado===f.estado)&&(!f.de||(e.data!=null&&e.data>=dUTC(f.de)))&&(!f.ate||(e.data!=null&&e.data<dUTC(f.ate)+864e5))&&(!f.q||norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome+' '+a.resp).join(' ')).includes(norm(f.q))));
 }
 const RISCOS=['Alta','Médio','Baixo','Não classificado'];
 function filtersHTML(){
@@ -571,6 +585,7 @@ function filtersHTML(){
   return`<div class="filters">
    <label>Tipo<select data-f="tipo">${opts(uniq(m.events.map(e=>e.tipo)),f.tipo)}</select></label>
    <label>Local<select data-f="local">${opts(uniq(m.events.map(e=>e.local)),f.local)}</select></label>
+   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por<select data-f="relPor">${opts(uniq(m.events.map(e=>e.relatadoPor)),f.relPor)}</select></label>`:''}
    <label>Risco<select data-f="risco"><option value="">Todos</option>${RISCOS.map(r=>`<option${f.risco===r?' selected':''}>${r}</option>`).join('')}</select></label>
    <label>Evento de<input type="date" data-f="de" value="${esc(f.de)}" max="${esc(f.ate)}"></label>
    <label>Evento até<input type="date" data-f="ate" value="${esc(f.ate)}" min="${esc(f.de)}"></label>
@@ -579,7 +594,7 @@ function filtersHTML(){
    <button class="btn ghost" type="button" id="resetF">Limpar filtros</button>
   </div>`;
 }
-function bindReset(){const b=$('#resetF');if(b)b.onclick=()=>{ui.f={tipo:'',local:'',risco:'',estado:'',q:'',de:'',ate:''};ui.page.relatos=0;render()}}
+function bindReset(){const b=$('#resetF');if(b)b.onclick=()=>{ui.f=BASE_F();ui.page.relatos=0;render()}}
 const riskPill=r=>`<span class="pill ${r==='Alta'?'p-bad':r==='Médio'?'p-warn':r==='Baixo'?'p-ok':'p-idle'}">${esc(r)}</span>`;
 
 function tabRelatos(){
@@ -607,25 +622,25 @@ function tabRelatos(){
   document.querySelectorAll('tr.ev').forEach(r=>{const t=()=>{const k=r.dataset.ev;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);render()};r.onclick=t;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
 }
 function evDetail(e){
-  return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${esc(e.relato).slice(0,600)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.status)}">${esc(a.status)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
+  return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${esc(e.relato).slice(0,600)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
 }
 
 function tabAcoes(){
   const m=model,f=ui.af;
-  let rows=m.acts.filter(a=>(!f.ids||f.ids.has(a.id))&&(!f.estado||(f.estado==='abertas'?!a.fechada:f.estado==='atrasadas'?(!a.fechada&&a.atraso>0):a.status===f.estado))&&(!f.fonte||a.fonte===f.fonte)&&(!f.tipoVinc||(f.tipoVinc==='rel'?a.evs.length>0:a.evs.length===0))&&(!f.q||norm(a.nome+' '+a.id+' '+a.resp+' '+a.evs.map(e=>e.ev).join(' ')).includes(norm(f.q))));
+  let rows=m.acts.filter(a=>(!f.ids||f.ids.has(a.id))&&(!f.estado||(f.estado==='abertas'?!a.fechada:f.estado==='atrasadas'?(!a.fechada&&a.atraso>0):a.stx===f.estado))&&(!f.fonte||a.fonte===f.fonte)&&(!f.tipoVinc||(f.tipoVinc==='rel'?a.evs.length>0:a.evs.length===0))&&(!f.q||norm(a.nome+' '+a.id+' '+a.resp+' '+a.evs.map(e=>e.ev).join(' ')).includes(norm(f.q))));
   rows=rows.map(a=>({...a,ref:a.fechada?a.tempo:a.idade,nEv:a.evs.length}));
   sortRows(rows,'acoes');
   const view=rows.slice(ui.page.acoes*PS,(ui.page.acoes+1)*PS);
   $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
   ${f.ids?`<div class="msg">Mostrando as ações dos relatos do filtro do Dashboard. <button class="btn ghost" type="button" id="rmIds">Mostrar todas</button></div>`:''}
   <div class="filters">
-   <label>Situação<select data-f="estado"><option value="">Todas</option><option value="abertas"${f.estado==='abertas'?' selected':''}>Abertas</option><option value="atrasadas"${f.estado==='atrasadas'?' selected':''}>Abertas e atrasadas</option>${['Completo','Em andamento','Não iniciado','Abandonado'].map(s=>`<option${f.estado===s?' selected':''}>${s}</option>`).join('')}</select></label>
+   <label>Situação<select data-f="estado"><option value="">Todas</option><option value="abertas"${f.estado==='abertas'?' selected':''}>Abertas</option><option value="atrasadas"${f.estado==='atrasadas'?' selected':''}>Abertas e atrasadas</option>${['Completo','Em andamento','Atrasado','Não iniciado','Abandonado'].map(s=>`<option${f.estado===s?' selected':''}>${s}</option>`).join('')}</select></label>
    <label>Origem<select data-f="fonte">${opts(uniq(m.acts.map(a=>a.fonte)),f.fonte)}</select></label>
    <label>Vínculo<select data-f="tipoVinc"><option value="">Todas</option><option value="rel"${f.tipoVinc==='rel'?' selected':''}>Ligadas a relato</option><option value="ger"${f.tipoVinc==='ger'?' selected':''}>Gerais (sem relato)</option></select></label>
    <label>Buscar<input type="search" data-f="q" value="${esc(f.q)}" placeholder="ação, ID, responsável"></label>
   </div>
   <div class="tw"><table><thead><tr>${th('acoes','id','ID')}${th('acoes','nome','Ação')}${th('acoes','fonte','Origem')}${th('acoes','resp','Responsável')}${th('acoes','status','Status')}${th('acoes','inicio','Início')}${th('acoes','prazoVig','Prazo vigente')}${th('acoes','conclusao','Concluída em')}${th('acoes','ref','Dias (aberta ou até concluir)','r')}${th('acoes','atraso','Atraso (d)','r')}${th('acoes','nEv','Relatos','r')}</tr></thead><tbody>
-  ${view.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.fonte)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.status)}">${esc(a.status)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.ref==null?'–':a.ref}</td><td class="r num">${a.atraso||''}</td><td class="r num">${a.nEv||''}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">Nada com esses filtros.</td></tr>'}
+  ${view.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.fonte)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.ref==null?'–':a.ref}</td><td class="r num">${a.atraso||''}</td><td class="r num">${a.nEv||''}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">Nada com esses filtros.</td></tr>'}
   </tbody></table></div>${pager('acoes',rows.length)}</div>`;
   bindFilters('acoes',f);bindSort('acoes');bindPager('acoes');
   const rm=$('#rmIds');if(rm)rm.onclick=()=>{ui.af.ids=null;ui.page.acoes=0;render()};
@@ -688,7 +703,7 @@ function tabVinculo(){
 }
 
 /* ---------- Gráficos (estilo painel BI, com filtro cruzado por clique) ---------- */
-const G0=()=>({depto:'',local:'',relPor:'',q:'',de:'2026-01-01',ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
+const G0=()=>({local:'',relPor:'',q:'',de:'2026-01-01',ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
 ui.g=G0();
 const dk=e=>e.depto||'(sem departamento)';
 const rk=a=>a.resp||'(sem responsável)';
@@ -710,7 +725,6 @@ function actOk(a,g,skip){
 function gEv(g,skip){
   const dm=g.de?dUTC(g.de):null,dM=g.ate?dUTC(g.ate)+864e5:null,q=g.q?norm(g.q):'';
   return model.events.filter(e=>{
-    if(skip!=='depto'&&g.depto&&dk(e)!==g.depto)return false;
     if(skip!=='local'&&g.local&&e.local!==g.local)return false;
     if(g.relPor&&e.relatadoPor!==g.relPor)return false;
     if(dm!=null&&!(e.data!=null&&e.data>=dm))return false;
@@ -726,7 +740,7 @@ function gEv(g,skip){
 }
 function gActs(evs,g,skip){
   const m=new Map();
-  for(const e of evs)for(const a of e.acts)if(!m.has(a.id)&&actOk(a,g,skip))m.set(a.id,{...a,st:aSt(a),gerencia:dk(e),evId:e.ev});
+  for(const e of evs)for(const a of e.acts)if(!m.has(a.id)&&actOk(a,g,skip))m.set(a.id,{...a,st:aSt(a),gerencia:e.local,evId:e.ev});
   return [...m.values()];
 }
 const cnt=(arr,fn)=>{const o={};for(const x of arr){const k=fn(x);o[k]=(o[k]||0)+1}return o};
@@ -781,14 +795,9 @@ function tabGraficos(){
   const hasRel=m.events.some(e=>e.relatadoPor);
   const evAll=gEv(g,null),total=evAll.length;
   // gerência
-  const evD=gEv(g,'depto'),by=(evs,kf)=>{const o={};for(const e of evs){const k=kf(e);(o[k]??={c:0,n:0}).n++;if(e.estado==='concluido')o[k].c++}return o};
-  const gd=by(evD,dk);
+  const evD=gEv(g,'local'),by=(evs,kf)=>{const o={};for(const e of evs){const k=kf(e);(o[k]??={c:0,n:0}).n++;if(e.estado==='concluido')o[k].c++}return o};
+  const gd=by(evD,e=>e.local);
   const rowsD=Object.entries(gd).map(([k,v])=>({key:k,label:k,total:v.n,segs:{'Concluído':v.c,'Não concluído':v.n-v.c}})).sort((a,b)=>b.total-a.total);
-  // local (por tipo)
-  const evL=gEv(g,'local'),lc={};
-  for(const e of evL){(lc[e.local]??={n:0,t:{}}).n++;lc[e.local].t[e.tipo]=(lc[e.local].t[e.tipo]||0)+1}
-  const rowsL=Object.entries(lc).map(([k,v])=>({key:k,label:k,total:v.n,segs:v.t})).sort((a,b)=>b.total-a.total);
-  const tiposL=[...new Set([...TIPO_ORDER,...evL.map(e=>e.tipo)])].filter(t=>evL.some(e=>e.tipo===t));
   // responsável (ações por status)
   const evR=gEv(g,'resp'),acR=gActs(evR,g,'resp'),rc={};
   for(const a of acR){(rc[rk(a)]??={n:0,s:{}}).n++;rc[rk(a)].s[a.st]=(rc[rk(a)].s[a.st]||0)+1}
@@ -804,13 +813,12 @@ function tabGraficos(){
   const evRows=[...evAll].sort((a,b)=>(b.data||0)-(a.data||0));
   const showRel=evAll.some(e=>e.relato);
   const selE=g.selEv?m.events.find(e=>e.ev===g.selEv):null;
-  const acRows=selE?selE.acts.map(a=>({...a,st:aSt(a),gerencia:dk(selE),evId:selE.ev})):gActs(evAll,g,null);
+  const acRows=selE?selE.acts.map(a=>({...a,st:aSt(a),gerencia:selE.local,evId:selE.ev})):gActs(evAll,g,null);
   const LIM=200;
   const chips=[['estado','Status do evento'],['classe','Tipo'],['risco','Risco'],['tipo','Tipo de relato'],['stAcao','Status da ação'],['resp','Responsável']].filter(([k])=>g[k]).map(([k,l])=>`<button type="button" class="chip" data-clear="${k}" title="Remover filtro">${l}: ${esc(g[k])} ×</button>`).join('');
 
   $('#tabbody').innerHTML=`<div class="gx">
   <div class="gx-filters">
-    <label>Unidade / Gerência<select data-g="depto">${opts(uniq(m.events.map(dk)),g.depto)}</select></label>
     <label>Local<select data-g="local">${opts(uniq(m.events.map(e=>e.local)),g.local)}</select></label>
     ${hasRel?`<label>Relatado por<select data-g="relPor">${opts(uniq(m.events.map(e=>e.relatadoPor)),g.relPor)}</select></label>`:''}
     <label>Palavra-chave<input type="search" data-g="q" value="${esc(g.q)}" placeholder="título, ID, ação"></label>
@@ -821,13 +829,12 @@ function tabGraficos(){
   </div>
   ${chips?`<div class="chips">${chips}</div>`:''}
   <div class="gx-grid">
-    <section class="gx-card"><h3>Relatos por gerência</h3><div class="gx-body">${hbarHTML(rowsD,['Concluído','Não concluído'],EST_COLOR,'depto',g.depto,'relatos')}${legendHTML(['Concluído','Não concluído'],EST_COLOR,'estado',g.estado)}</div></section>
+    <section class="gx-card"><h3>Relatos por local</h3><div class="gx-body">${hbarHTML(rowsD,['Concluído','Não concluído'],EST_COLOR,'local',g.local,'relatos')}${legendHTML(['Concluído','Não concluído'],EST_COLOR,'estado',g.estado)}</div></section>
     <section class="gx-card"><h3>Relatos por dia</h3><div class="gx-body">${dayChartHTML(evAll)}${legendHTML(TIPO_ORDER.filter(t=>m.events.some(e=>e.tipo===t)),TIPO_COLOR,'tipo',g.tipo)}</div></section>
   </div>
   <div class="gx-main">
     <div class="gx-col">
       <section class="gx-card"><h3>Responsável pela ação</h3><div class="gx-body">${hbarHTML(rowsR,ST_ORDER,ST_COLOR,'resp',g.resp,'ações')}${legendHTML(ST_ORDER,ST_COLOR,'stAcao',g.stAcao)}</div></section>
-      <section class="gx-card"><h3>Local</h3><div class="gx-body">${hbarHTML(rowsL,tiposL,TIPO_COLOR,'local',g.local,'relatos')}${legendHTML(tiposL,TIPO_COLOR,'tipo',g.tipo)}</div></section>
     </div>
     <div class="gx-col">
       <div class="gx-donuts">
@@ -836,10 +843,10 @@ function tabGraficos(){
         <section class="gx-card"><h3>Tipo</h3><div class="gx-body">${donutHTML(itC,'classe',g.classe,l=>classeCor[l])}</div></section>
         <section class="gx-card"><h3>Classificação de risco</h3><div class="gx-body">${donutHTML(itK,'risco',g.risco,l=>RISCO_COLOR[l])}</div></section>
       </div>
-      <section class="gx-card"><h3>Eventos</h3><div class="gx-body flush"><div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Gerência</th><th>Data do evento</th><th>Class. gravidade</th><th>Título do evento</th>${showRel?'<th>Relatório</th>':''}<th>Local</th><th>Status</th></tr></thead><tbody>
-      ${evRows.slice(0,LIM).map(e=>`<tr class="evr${g.selEv===e.ev?' on':''}" tabindex="0" data-sel="${esc(e.ev)}"><td class="t">${esc(dk(e))}</td><td class="num">${fdate(e.data)}</td><td>${riskPill(e.risco)}</td><td class="t">${esc(e.titulo)||'–'}</td>${showRel?`<td class="t">${esc(e.relato.slice(0,160))}</td>`:''}<td>${esc(e.local)}</td><td><span class="pill ${estLabel[e.estado][1]}">${estLabel[e.estado][0]}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nada com esses filtros.</td></tr>'}
+      <section class="gx-card"><h3>Eventos</h3><div class="gx-body flush"><div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Local</th><th>Data do evento</th><th>Class. gravidade</th><th>Título do evento</th>${showRel?'<th>Relatório</th>':''}<th>Status</th></tr></thead><tbody>
+      ${evRows.slice(0,LIM).map(e=>`<tr class="evr${g.selEv===e.ev?' on':''}" tabindex="0" data-sel="${esc(e.ev)}"><td class="t">${esc(e.local)}</td><td class="num">${fdate(e.data)}</td><td>${riskPill(e.risco)}</td><td class="t">${esc(e.titulo)||'–'}</td>${showRel?`<td class="t">${esc(e.relato.slice(0,160))}</td>`:''}<td><span class="pill ${estLabel[e.estado][1]}">${estLabel[e.estado][0]}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nada com esses filtros.</td></tr>'}
       </tbody></table></div>${evRows.length>LIM?`<div class="small" style="padding:6px 12px">Mostrando ${LIM} de ${evRows.length}. Use os filtros para refinar.</div>`:''}</div></section>
-      <section class="gx-card"><h3>Ações${selE?` do relato ${esc(selE.ev)}`:''}</h3><div class="gx-body flush">${selE?`<div class="small" style="padding:6px 12px"><button type="button" class="btn ghost" id="gUnsel">Mostrar ações de todos os relatos filtrados</button></div>`:''}<div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Gerência</th><th>Plano de ação</th><th>Responsável</th><th>Status</th><th>Prazo</th><th>Concluída em</th></tr></thead><tbody>
+      <section class="gx-card"><h3>Ações${selE?` do relato ${esc(selE.ev)}`:''}</h3><div class="gx-body flush">${selE?`<div class="small" style="padding:6px 12px"><button type="button" class="btn ghost" id="gUnsel">Mostrar ações de todos os relatos filtrados</button></div>`:''}<div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Local</th><th>Plano de ação</th><th>Responsável</th><th>Status</th><th>Prazo</th><th>Concluída em</th></tr></thead><tbody>
       ${acRows.slice(0,LIM).map(a=>`<tr><td class="t">${esc(a.gerencia)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill" style="background:color-mix(in srgb,${ST_COLOR[a.st]} 18%,transparent);color:var(--fg)">${esc(a.st)}</span></td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${selE?'Este relato ainda não tem ação definida.':'Nenhuma ação neste filtro.'}</td></tr>`}
       </tbody></table></div>${acRows.length>LIM?`<div class="small" style="padding:6px 12px">Mostrando ${LIM} de ${acRows.length}.</div>`:''}</div></section>
     </div>
@@ -908,12 +915,34 @@ window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,files:{events:'eventos',actions:'acoes',info:'risco'}};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco'}};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
   const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(user.trim().toLowerCase()+':'+pass),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+}
+const normU=u=>u.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+async function viewKeyBytes(user,pass,v){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(normU(user)+':'+pass),'PBKDF2',false,['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:unb64(v.salt),iterations:v.iter,hash:'SHA-256'},km,256));
+}
+const aesKey=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+async function encJSON(obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},M.vk,new TextEncoder().encode(JSON.stringify(obj))));
+  const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);return{enc:1,d:b64(all)};
+}
+async function decJSON(o){
+  if(!o||!o.enc)return o;
+  const raw=unb64(o.d);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},M.vk,raw.slice(12))));
+}
+async function checkView(user,pass){
+  const rawk=await viewKeyBytes(user,pass,M.cfg.view),key=await aesKey(rawk),c=unb64(M.cfg.view.check);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:c.slice(0,12)},key,c.slice(12));
+  if(new TextDecoder().decode(pt)!=='ok')throw new Error('x');
+  return{key,rawk};
 }
 async function unlockToken(user,pass){
   const a=M.cfg.auth,raw=unb64(a.data);
@@ -949,8 +978,10 @@ async function publishKind(kind){
   const cfg=M.cfg,api=`https://api.github.com/repos/${cfg.repo}/contents/${cfg.pasta||'data'}/${M.files[kind]}.json`;
   const st=store[kind];
   // dados publicados: sem texto livre do relato nem quem relatou
-  const data=kind==='events'?st.data.map(r=>({...r,relato:'',relatadoPor:''})):st.data;
-  const body=b64(new TextEncoder().encode(JSON.stringify({name:st.name,loadedAt:st.loadedAt,v:st.v,data})));
+  const data=kind==='events'?st.data.map(r=>({...r,relato:''})):st.data;
+  const payload={name:st.name,loadedAt:st.loadedAt,v:st.v,data};
+  if(cfg.view&&!M.vk)return{ok:false,msg:'Sessão de acesso expirada. Recarregue a página e entre de novo.'};
+  const body=b64(new TextEncoder().encode(JSON.stringify(cfg.view?await encJSON(payload):payload)));
   const H={Authorization:'Bearer '+M.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   for(let tent=0;tent<2;tent++){
     let sha;
@@ -989,16 +1020,39 @@ $('#loginForm').addEventListener('submit',async e=>{
   }finally{ok.disabled=false;ok.textContent='Entrar'}
 });
 
+async function loadRepoData(){
+  for(const [k,f] of Object.entries(M.files)){
+    try{const r=await fetch(`${M.cfg.pasta||'data'}/${f}.json?_=${Date.now()}`,{cache:'no-store'});if(r.ok)store[k]=await decJSON(await r.json())}catch(e){}
+  }
+  if(store.events&&store.events.v===2)store.events=null;
+}
+const SS='hubgpar.vk';
+function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
+async function enterHub(key){
+  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();
+}
+$('#gateForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const ok=$('#gtOk'),msg=$('#gtMsg');ok.disabled=true;ok.textContent='Entrando…';msg.hidden=true;
+  let r=null;
+  try{r=await checkView($('#gtUser').value,$('#gtPass').value)}
+  catch(err){await new Promise(r=>setTimeout(r,700));msg.textContent='Usuário ou senha incorretos.';msg.hidden=false;$('#gtPass').select()}
+  if(r){try{sessionStorage.setItem(SS,b64(r.rawk))}catch(e){}$('#gtPass').value='';await enterHub(r.key)}
+  ok.disabled=false;ok.textContent='Entrar';
+});
 (async()=>{
   try{
     const c=await fetch('config.json?_='+Date.now(),{cache:'no-store'});
     if(c.ok){const j=await c.json();if(j&&j.repo&&j.auth){M.cfg=j;M.mode='repo'}}
   }catch(e){}
   if(M.mode==='repo'){
-    for(const [k,f] of Object.entries(M.files)){
-      try{const r=await fetch(`${M.cfg.pasta||'data'}/${f}.json?_=${Date.now()}`,{cache:'no-store'});if(r.ok)store[k]=await r.json()}catch(e){}
+    if(M.cfg.view){
+      let key=null;
+      try{const t=sessionStorage.getItem(SS);if(t){key=await aesKey(unb64(t));const c=unb64(M.cfg.view.check);await crypto.subtle.decrypt({name:'AES-GCM',iv:c.slice(0,12)},key,c.slice(12))}}catch(e){key=null;try{sessionStorage.removeItem(SS)}catch(_){}}
+      if(!key){renderLock();showGate(true);return}
+      M.vk=key;
     }
-    if(store.events&&store.events.v===2)store.events=null;
+    await loadRepoData();
   }else{
     store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.actions=(await dbGet('actions'))||null;
   }

@@ -30,6 +30,11 @@ button:disabled{opacity:.6;cursor:wait}
     <label>Usuário para entrar no HUB<input id="usr" autocomplete="off" required></label>
     <label>Senha para entrar no HUB (mín. 12 caracteres)<input id="pwd" type="password" autocomplete="new-password" required minlength="12"></label>
   </div>
+  <div class="row">
+    <label>Usuário de acesso ao site (visitantes)<input id="vusr" autocomplete="off" required></label>
+    <label>Senha de acesso ao site (visitantes)<input id="vpwd" type="text" autocomplete="off" required></label>
+  </div>
+  <div id="weak" class="note" hidden>Senha curta: quem copiar os arquivos do repositório consegue descobri-la em segundos e ler os dados. Use 12 caracteres ou mais para proteção real.</div>
   <button id="go" type="submit">Gerar config.json</button>
   <div id="err" class="err" role="alert"></div>
 </form>
@@ -42,6 +47,7 @@ button:disabled{opacity:.6;cursor:wait}
 <script>
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const $=s=>document.querySelector(s);
+$('#vpwd').addEventListener('input',()=>{$('#weak').hidden=$('#vpwd').value.length>=12});
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();$('#err').textContent='';
   const go=$('#go');go.disabled=true;go.textContent='Gerando…';
@@ -54,7 +60,15 @@ $('#f').addEventListener('submit',async e=>{
     const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
     const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(tok)));
     const all=new Uint8Array(iv.length+ct.length);all.set(iv);all.set(ct,iv.length);
-    const cfg={repo,branch,pasta:'data',auth:{salt:b64(salt),iter,data:b64(all)}};
+    const vu=$('#vusr').value,vp=$('#vpwd').value;
+    const vsalt=crypto.getRandomValues(new Uint8Array(16)),viv=crypto.getRandomValues(new Uint8Array(12));
+    const nu=vu.normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    const vkm=await crypto.subtle.importKey('raw',new TextEncoder().encode(nu+':'+vp),'PBKDF2',false,['deriveBits']);
+    const vraw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:vsalt,iterations:iter,hash:'SHA-256'},vkm,256));
+    const vkey=await crypto.subtle.importKey('raw',vraw,'AES-GCM',false,['encrypt']);
+    const vct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:viv},vkey,new TextEncoder().encode('ok')));
+    const vall=new Uint8Array(12+vct.length);vall.set(viv);vall.set(vct,12);
+    const cfg={repo,branch,pasta:'data',auth:{salt:b64(salt),iter,data:b64(all)},view:{salt:b64(vsalt),iter,check:b64(vall)}};
     $('#json').value=JSON.stringify(cfg,null,2);
     $('#out').style.display='flex';$('#out').hidden=false;
   }catch(er){$('#err').textContent=er.message||String(er)}
