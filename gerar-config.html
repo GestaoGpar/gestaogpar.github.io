@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gerar config.json</title>
+<style>
+:root{--azul:#003B4A;--bg:#f1f5f6;--fg:#10272e;--muted:#55686f;--line:#d3dce0;--laranja:#FF6C00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 'Open Sans',system-ui,Arial,sans-serif}
+header{background:var(--azul);color:#fff;padding:18px 20px;border-bottom:5px solid var(--laranja)}
+header h1{margin:0;font-size:20px}
+main{max-width:720px;margin:0 auto;padding:24px 16px 60px;display:flex;flex-direction:column;gap:14px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px;color:var(--muted)}
+input,textarea{font:inherit;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+textarea{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:180px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{font:inherit;font-weight:700;background:var(--azul);color:#fff;border:0;border-radius:8px;padding:11px 16px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.note{background:#fff;border:1px solid var(--line);border-left:4px solid var(--laranja);border-radius:8px;padding:12px 14px;font-size:13.5px}
+.err{color:#c4121a;font-weight:600}
+</style></head><body>
+<header><h1>HUB de KPI GPAR · Gerar config.json</h1></header>
+<main>
+<div class="note">Esta página roda só no seu computador: nada do que você digita é enviado para algum lugar. Ela criptografa o token do GitHub com o usuário e a senha que você escolher. Quem não souber os dois não consegue publicar dados.</div>
+<form id="f" style="display:flex;flex-direction:column;gap:14px">
+  <div class="row">
+    <label>Repositório (dono/nome)<input id="repo" placeholder="minha-empresa/hub-kpi-gpar" required></label>
+    <label>Branch<input id="branch" value="main" required></label>
+  </div>
+  <label>Token do GitHub (fine-grained, só este repositório, Contents: Read and write)<input id="tok" type="password" autocomplete="off" required placeholder="github_pat_..."></label>
+  <div class="row">
+    <label>Usuário para entrar no HUB<input id="usr" autocomplete="off" required></label>
+    <label>Senha para entrar no HUB (mín. 12 caracteres)<input id="pwd" type="password" autocomplete="new-password" required minlength="12"></label>
+  </div>
+  <button id="go" type="submit">Gerar config.json</button>
+  <div id="err" class="err" role="alert"></div>
+</form>
+<div id="out" hidden style="display:none;flex-direction:column;gap:10px">
+  <label>Conteúdo do config.json<textarea id="json" readonly></textarea></label>
+  <button id="dl" type="button">Baixar config.json</button>
+  <div class="note">Coloque o arquivo <b>config.json</b> na raiz do repositório, ao lado do index.html. Ele pode ficar público: sem usuário e senha corretos o token não é recuperável.</div>
+</div>
+</main>
+<script>
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const $=s=>document.querySelector(s);
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();$('#err').textContent='';
+  const go=$('#go');go.disabled=true;go.textContent='Gerando…';
+  try{
+    const repo=$('#repo').value.trim(),branch=$('#branch').value.trim(),tok=$('#tok').value.trim(),usr=$('#usr').value,pwd=$('#pwd').value;
+    if(!/^[\w.-]+\/[\w.-]+$/.test(repo))throw new Error('Use o formato dono/nome, por exemplo minha-empresa/hub-kpi-gpar.');
+    if(pwd.length<12)throw new Error('A senha precisa ter pelo menos 12 caracteres.');
+    const iter=600000,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(usr.trim().toLowerCase()+':'+pwd),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt']);
+    const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(tok)));
+    const all=new Uint8Array(iv.length+ct.length);all.set(iv);all.set(ct,iv.length);
+    const cfg={repo,branch,pasta:'data',auth:{salt:b64(salt),iter,data:b64(all)}};
+    $('#json').value=JSON.stringify(cfg,null,2);
+    $('#out').style.display='flex';$('#out').hidden=false;
+  }catch(er){$('#err').textContent=er.message||String(er)}
+  finally{go.disabled=false;go.textContent='Gerar config.json'}
+});
+$('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#json').value],{type:'application/json'}));a.download='config.json';a.click()};
+</script></body></html>
