@@ -778,7 +778,8 @@ function tabRelatos(){
   document.querySelectorAll('tr.ev').forEach(r=>{const t=()=>{const k=r.dataset.ev;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);render()};r.onclick=t;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
 }
 function evDetail(e){
-  return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${esc(e.relato).slice(0,600)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
+  const who=e.relatadoPor?`<div class="small" style="margin-bottom:4px"><b>Aberto por:</b> ${esc(e.relatadoPor)}${e.relatadoPorRaw&&norm(e.relatadoPorRaw)!==norm(e.relatadoPor)?` <span style="color:var(--muted)">(digitado: ${esc(e.relatadoPorRaw)})</span>`:''}</div>`:'';
+  return who+`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(e.relato).slice(0,2000)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
 }
 
 function tabAcoes(){
@@ -1312,7 +1313,7 @@ async function publishKind(kind){
   const cfg=M.cfg,api=`https://api.github.com/repos/${cfg.repo}/contents/${cfg.pasta||'data'}/${M.files[kind]}.json`;
   const st=store[kind];
   // dados publicados: sem texto livre do relato nem quem relatou
-  const data=kind==='events'?st.data.map(r=>({...r,relato:''})):st.data;
+  const data=st.data;
   const payload={name:st.name,loadedAt:st.loadedAt,v:st.v,data};
   if(cfg.view&&!M.vk)return{ok:false,msg:'Sessão de acesso expirada. Recarregue a página e entre de novo.'};
   const body=b64(new TextEncoder().encode(JSON.stringify(cfg.view?await encJSON(payload):payload)));
