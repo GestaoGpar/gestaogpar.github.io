@@ -652,9 +652,15 @@ const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],
 const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
 const opts=(arr,sel)=>'<option value="">Todos</option>'+arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
 const relName=l=>String(l).replace(/^\s*\d+\s*(-\s*)?/,'');
-const relList=evs=>uniq(evs.map(e=>e.relatadoPor)).sort((a,b)=>relName(a).localeCompare(relName(b),'pt',{sensitivity:'base'})||a.localeCompare(b));
+const relList=evs=>uniq(evs.filter(e=>!store.pessoal||!['sem','ambiguo'].includes(resolveNome(e.relatadoPorRaw).conf)).map(e=>e.relatadoPor)).sort((a,b)=>relName(a).localeCompare(relName(b),'pt',{sensitivity:'base'})||a.localeCompare(b));
 const relOk=(e,v)=>!v||e.relatadoPor===v||(!!e.relatadoPor&&norm(e.relatadoPor).includes(norm(v)));
-const relInput=(attr,id,evs,val)=>`<input type="text" data-${attr}="relPor" list="${id}" value="${esc(val)}" placeholder="Todos (digite para buscar)" autocomplete="off" aria-label="Relatado por"><datalist id="${id}">${relList(evs).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+const relInput=(attr,id,evs,val)=>`<input type="text" data-${attr}="relPor" list="${id}" value="${esc(val)}" placeholder="Todos (digite para buscar)" autocomplete="off" aria-label="Relatado por"><datalist id="${id}"><option value="(Todos)"></option>${relList(evs).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
+function bindRelInputs(){
+  document.querySelectorAll('input[list^=dlRel]').forEach(el=>{
+    el.addEventListener('focus',()=>{el.dataset.prev=el.value;el.value=''});
+    el.addEventListener('blur',()=>{if(el.value==='')el.value=el.dataset.prev||''});
+  });
+}
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
 
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
@@ -726,9 +732,10 @@ function pager(tab,n){const p=ui.page[tab],pages=Math.max(1,Math.ceil(n/PS));ret
 function bindPager(tab){document.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{ui.page[tab]+=+b.dataset.pg;render()})}
 function bindFilters(tab,obj){
   document.querySelectorAll('[data-f]').forEach(el=>{
-    const h=()=>{obj[el.dataset.f]=el.value;ui.page[tab]=0;if(el.type==='search'){clearTimeout(bindFilters.t);bindFilters.t=setTimeout(()=>{render();const n=document.querySelector('[data-f=q]');n&&(n.focus(),n.setSelectionRange(n.value.length,n.value.length))},250)}else render()};
+    const h=()=>{obj[el.dataset.f]=el.value==='(Todos)'?'':el.value;ui.page[tab]=0;if(el.type==='search'){clearTimeout(bindFilters.t);bindFilters.t=setTimeout(()=>{render();const n=document.querySelector('[data-f=q]');n&&(n.focus(),n.setSelectionRange(n.value.length,n.value.length))},250)}else render()};
     el.addEventListener(el.type==='search'?'input':'change',h);
   });
+  bindRelInputs();
 }
 
 const dUTC=v=>{const [y,m,d]=v.split('-').map(Number);return Date.UTC(y,m-1,d)};
@@ -741,7 +748,7 @@ function filtersHTML(){
   return`<div class="filters">
    <label>Tipo<select data-f="tipo">${opts(uniq(m.events.map(e=>e.tipo)),f.tipo)}</select></label>
    <label>Local<select data-f="local">${opts(uniq(m.events.map(e=>e.local)),f.local)}</select></label>
-   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por${relInput("f","dlRelF",filterEvents({...f,relPor:''}),f.relPor)}</label>`:''}
+   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por${relInput("f","dlRelF",filterEvents({...BASE_F(),de:f.de,ate:f.ate}),f.relPor)}</label>`:''}
    <label>Risco<select data-f="risco"><option value="">Todos</option>${RISCOS.map(r=>`<option${f.risco===r?' selected':''}>${r}</option>`).join('')}</select></label>
    <label>Evento de<input type="date" data-f="de" value="${esc(f.de)}" max="${esc(f.ate)}"></label>
    <label>Evento até<input type="date" data-f="ate" value="${esc(f.ate)}" min="${esc(f.de)}"></label>
@@ -977,7 +984,7 @@ function tabGraficos(){
   $('#tabbody').innerHTML=`<div class="gx">
   <div class="gx-filters">
     <label>Local<select data-g="local">${opts(uniq(m.events.map(e=>e.local)),g.local)}</select></label>
-    ${hasRel?`<label>Relatado por${relInput("g","dlRelG",gEv(g,'relPor'),g.relPor)}</label>`:''}
+    ${hasRel?`<label>Relatado por${relInput("g","dlRelG",gEv({...G0(),de:g.de,ate:g.ate}),g.relPor)}</label>`:''}
     <label>Palavra-chave<input type="search" data-g="q" value="${esc(g.q)}" placeholder="título, ID, ação"></label>
     <label>Período de<input type="date" data-g="de" value="${esc(g.de)}" max="${esc(g.ate)}"></label>
     <label>Até<input type="date" data-g="ate" value="${esc(g.ate)}" min="${esc(g.de)}"></label>
@@ -1023,11 +1030,12 @@ function tabGraficos(){
     const r=e.target.closest('tr[data-sel]');if(r){e.preventDefault();ui.g.selEv=ui.g.selEv===r.dataset.sel?'':r.dataset.sel;render()}
   };
   tb.querySelectorAll('[data-g]').forEach(el=>{
-    const h=()=>{ui.g[el.dataset.g]=el.value;ui.g.selEv='';
+    const h=()=>{ui.g[el.dataset.g]=el.value==='(Todos)'?'':el.value;ui.g.selEv='';
       if(el.type==='search'){clearTimeout(tabGraficos.t);tabGraficos.t=setTimeout(()=>{render();const n=document.querySelector('[data-g=q]');n&&(n.focus(),n.setSelectionRange(n.value.length,n.value.length))},250)}else render()};
     el.addEventListener(el.type==='search'?'input':'change',h);
   });
   $('#gReset').onclick=()=>{ui.g=G0();render()};
+  bindRelInputs();
   const un=$('#gUnsel');if(un)un.onclick=()=>{ui.g.selEv='';render()};
   const ds=$('#dayScroll');if(ds)ds.scrollLeft=ds.scrollWidth;
 }
