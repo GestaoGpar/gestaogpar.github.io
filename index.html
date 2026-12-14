@@ -160,6 +160,7 @@ button.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .filters label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px;min-width:0}
 select,input[type=search],input[type=date]{font:inherit;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:210px}
 input[type=search]{min-width:200px}
+.filters input[type=text],.gx-filters input[type=text]{font:inherit;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:230px;max-width:100%}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
 table{border-collapse:collapse;width:100%;min-width:900px}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -650,6 +651,10 @@ const PS=100;
 const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],concluido:['Concluído','p-ok']};
 const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
 const opts=(arr,sel)=>'<option value="">Todos</option>'+arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
+const relName=l=>String(l).replace(/^\s*\d+\s*(-\s*)?/,'');
+const relList=evs=>uniq(evs.map(e=>e.relatadoPor)).sort((a,b)=>relName(a).localeCompare(relName(b),'pt',{sensitivity:'base'})||a.localeCompare(b));
+const relOk=(e,v)=>!v||e.relatadoPor===v||(!!e.relatadoPor&&norm(e.relatadoPor).includes(norm(v)));
+const relInput=(attr,id,evs,val)=>`<input type="text" data-${attr}="relPor" list="${id}" value="${esc(val)}" placeholder="Todos (digite para buscar)" autocomplete="off" aria-label="Relatado por"><datalist id="${id}">${relList(evs).map(v=>`<option value="${esc(v)}"></option>`).join('')}</datalist>`;
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
 
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
@@ -728,7 +733,7 @@ function bindFilters(tab,obj){
 
 const dUTC=v=>{const [y,m,d]=v.split('-').map(Number);return Date.UTC(y,m-1,d)};
 function filterEvents(f){
-  return model.events.filter(e=>(!f.tipo||e.tipo===f.tipo)&&(!f.local||e.local===f.local)&&(!f.relPor||e.relatadoPor===f.relPor)&&(!f.risco||e.risco===f.risco)&&(!f.estado||e.estado===f.estado)&&(!f.de||(e.data!=null&&e.data>=dUTC(f.de)))&&(!f.ate||(e.data!=null&&e.data<dUTC(f.ate)+864e5))&&(!f.q||norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome+' '+a.resp).join(' ')).includes(norm(f.q))));
+  return model.events.filter(e=>(!f.tipo||e.tipo===f.tipo)&&(!f.local||e.local===f.local)&&relOk(e,f.relPor)&&(!f.risco||e.risco===f.risco)&&(!f.estado||e.estado===f.estado)&&(!f.de||(e.data!=null&&e.data>=dUTC(f.de)))&&(!f.ate||(e.data!=null&&e.data<dUTC(f.ate)+864e5))&&(!f.q||norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome+' '+a.resp).join(' ')).includes(norm(f.q))));
 }
 const RISCOS=['Alta','Médio','Baixo','Não classificado'];
 function filtersHTML(){
@@ -736,7 +741,7 @@ function filtersHTML(){
   return`<div class="filters">
    <label>Tipo<select data-f="tipo">${opts(uniq(m.events.map(e=>e.tipo)),f.tipo)}</select></label>
    <label>Local<select data-f="local">${opts(uniq(m.events.map(e=>e.local)),f.local)}</select></label>
-   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por<select data-f="relPor">${opts(uniq(m.events.map(e=>e.relatadoPor)),f.relPor)}</select></label>`:''}
+   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por${relInput("f","dlRelF",m.events,f.relPor)}</label>`:''}
    <label>Risco<select data-f="risco"><option value="">Todos</option>${RISCOS.map(r=>`<option${f.risco===r?' selected':''}>${r}</option>`).join('')}</select></label>
    <label>Evento de<input type="date" data-f="de" value="${esc(f.de)}" max="${esc(f.ate)}"></label>
    <label>Evento até<input type="date" data-f="ate" value="${esc(f.ate)}" min="${esc(f.de)}"></label>
@@ -877,7 +882,7 @@ function gEv(g,skip){
   const dm=g.de?dUTC(g.de):null,dM=g.ate?dUTC(g.ate)+864e5:null,q=g.q?norm(g.q):'';
   return model.events.filter(e=>{
     if(skip!=='local'&&g.local&&e.local!==g.local)return false;
-    if(g.relPor&&e.relatadoPor!==g.relPor)return false;
+    if(!relOk(e,g.relPor))return false;
     if(dm!=null&&!(e.data!=null&&e.data>=dm))return false;
     if(dM!=null&&!(e.data!=null&&e.data<dM))return false;
     if(q&&!norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome).join(' ')).includes(q))return false;
@@ -971,7 +976,7 @@ function tabGraficos(){
   $('#tabbody').innerHTML=`<div class="gx">
   <div class="gx-filters">
     <label>Local<select data-g="local">${opts(uniq(m.events.map(e=>e.local)),g.local)}</select></label>
-    ${hasRel?`<label>Relatado por<select data-g="relPor">${opts(uniq(m.events.map(e=>e.relatadoPor)),g.relPor)}</select></label>`:''}
+    ${hasRel?`<label>Relatado por${relInput("g","dlRelG",m.events,g.relPor)}</label>`:''}
     <label>Palavra-chave<input type="search" data-g="q" value="${esc(g.q)}" placeholder="título, ID, ação"></label>
     <label>Período de<input type="date" data-g="de" value="${esc(g.de)}" max="${esc(g.ate)}"></label>
     <label>Até<input type="date" data-g="ate" value="${esc(g.ate)}" min="${esc(g.de)}"></label>
