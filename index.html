@@ -741,7 +741,7 @@ function filtersHTML(){
   return`<div class="filters">
    <label>Tipo<select data-f="tipo">${opts(uniq(m.events.map(e=>e.tipo)),f.tipo)}</select></label>
    <label>Local<select data-f="local">${opts(uniq(m.events.map(e=>e.local)),f.local)}</select></label>
-   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por${relInput("f","dlRelF",m.events,f.relPor)}</label>`:''}
+   ${m.events.some(e=>e.relatadoPor)?`<label>Relatado por${relInput("f","dlRelF",filterEvents({...f,relPor:''}),f.relPor)}</label>`:''}
    <label>Risco<select data-f="risco"><option value="">Todos</option>${RISCOS.map(r=>`<option${f.risco===r?' selected':''}>${r}</option>`).join('')}</select></label>
    <label>Evento de<input type="date" data-f="de" value="${esc(f.de)}" max="${esc(f.ate)}"></label>
    <label>Evento até<input type="date" data-f="ate" value="${esc(f.ate)}" min="${esc(f.de)}"></label>
@@ -882,7 +882,7 @@ function gEv(g,skip){
   const dm=g.de?dUTC(g.de):null,dM=g.ate?dUTC(g.ate)+864e5:null,q=g.q?norm(g.q):'';
   return model.events.filter(e=>{
     if(skip!=='local'&&g.local&&e.local!==g.local)return false;
-    if(!relOk(e,g.relPor))return false;
+    if(skip!=='relPor'&&!relOk(e,g.relPor))return false;
     if(dm!=null&&!(e.data!=null&&e.data>=dm))return false;
     if(dM!=null&&!(e.data!=null&&e.data<dM))return false;
     if(q&&!norm(e.titulo+' '+e.ev+' '+e.relato+' '+e.acts.map(a=>a.nome).join(' ')).includes(q))return false;
@@ -976,7 +976,7 @@ function tabGraficos(){
   $('#tabbody').innerHTML=`<div class="gx">
   <div class="gx-filters">
     <label>Local<select data-g="local">${opts(uniq(m.events.map(e=>e.local)),g.local)}</select></label>
-    ${hasRel?`<label>Relatado por${relInput("g","dlRelG",m.events,g.relPor)}</label>`:''}
+    ${hasRel?`<label>Relatado por${relInput("g","dlRelG",gEv(g,'relPor'),g.relPor)}</label>`:''}
     <label>Palavra-chave<input type="search" data-g="q" value="${esc(g.q)}" placeholder="título, ID, ação"></label>
     <label>Período de<input type="date" data-g="de" value="${esc(g.de)}" max="${esc(g.ate)}"></label>
     <label>Até<input type="date" data-g="ate" value="${esc(g.ate)}" min="${esc(g.de)}"></label>
