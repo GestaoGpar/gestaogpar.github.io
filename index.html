@@ -282,6 +282,10 @@ body.locked .view{display:none!important}
         <b>5. Movimentação pessoal (Excel com Nº pessoal e Nome completo)</b>
         <span class="meta" id="metaPessoal">Nenhum arquivo carregado.</span>
       </div>
+      <div class="drop" id="dropSubs" data-kind="subs">
+        <b>6. Subtarefas dos planos de ação (CSV)</b>
+        <span class="meta" id="metaSubs">Nenhum arquivo carregado.</span>
+      </div>
       <div class="drop" id="dropInfo" data-kind="info">
         <b>3. Eventos com risco (CSV, opcional)</b>
         <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
@@ -343,8 +347,15 @@ body.locked .view{display:none!important}
       <span class="go">Abrir painel →</span>
       <span class="bar-hover"></span>
     </a>
-    <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
-    <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
+    <div class="tile soon"><span class="tag">Em breve</span><h3>Aderência de relatos</h3><p>Espaço reservado para o próximo indicador.</p></div>
+    <a class="tile" href="#controle-acoes">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.2 1.2L6.8 5M3.5 12l1.2 1.2L6.8 11M3.5 18l1.2 1.2L6.8 17"/></svg>
+      <h3>Controle de ações</h3>
+      <p>Planos de ação e subtarefas por origem, status, vencimento e atraso.</p>
+      <div class="stat" id="tileCA">Nenhum dado carregado ainda.</div>
+      <span class="go">Abrir painel →</span>
+      <span class="bar-hover"></span>
+    </a>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
   </div>
@@ -362,6 +373,12 @@ body.locked .view{display:none!important}
   <div class="row" id="nomesBar" style="justify-content:flex-start;align-items:center;flex-wrap:wrap" hidden><button class="btn ghost" type="button" id="nomesBtn">Vincular nomes (Relatado por)</button><span class="small" id="nomesInfo"></span></div>
 
   <div id="content"></div>
+</main>
+
+<main id="viewCA" class="wrap view" hidden>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Controle de ações</span></nav>
+  <div class="top"><div><h2 class="page-title">Controle de ações</h2><div class="sub">Planos de ação com origem, status, vencimento inicial e atraso. Clique numa linha para ver a definição e as subtarefas.</div></div></div>
+  <div id="caBody"></div>
 </main>
 
 <main id="viewSos" class="wrap view" hidden>
@@ -395,13 +412,13 @@ const todayUTC=()=>{const d=new Date();return Date.UTC(d.getFullYear(),d.getMont
 const days=(a,b)=>(a==null||b==null)?null:Math.max(0,Math.round((b-a)/DAY));
 
 /* ---------- leitura de arquivos ---------- */
-function parseTSV(text){
+function parseTSV(text,sep='\t'){
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<text.length;i++){
     const c=text[i];
     if(q){ if(c==='"'){ if(text[i+1]==='"'){f+='"';i++} else q=false } else f+=c }
     else if(c==='"'&&f==='')q=true;
-    else if(c==='\t'){row.push(f);f=''}
+    else if(c===sep){row.push(f);f=''}
     else if(c==='\n'){row.push(f);rows.push(row);row=[];f=''}
     else if(c==='\r'){}
     else f+=c;
@@ -418,9 +435,11 @@ async function fileToTable(file){
   }
   let enc='utf-8';
   if(u[0]===0xFF&&u[1]===0xFE)enc='utf-16le';else if(u[0]===0xFE&&u[1]===0xFF)enc='utf-16be';
-  let t=new TextDecoder(enc).decode(buf).replace(/^﻿/,'');
+  let t;try{t=new TextDecoder(enc,{fatal:true}).decode(buf)}catch(e){t=new TextDecoder('windows-1252').decode(buf)}
+  t=t.replace(/^﻿/,'');
   const first=t.split('\n')[0];
-  if(!first.includes('\t')){ // csv com ; ou ,
+  if(!first.includes('\t')&&(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)return parseTSV(t,';');
+  if(!first.includes('\t')){ // csv com ,
     const wb=XLSX.read(t,{type:'string',cellDates:true});
     return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:false});
   }
@@ -473,6 +492,23 @@ function parseInfo(rows,hi){
   }
   return out;
 }
+function htmlTxt(h){
+  if(h==null||h==='')return '';
+  const d=new DOMParser().parseFromString(String(h).replace(/<\/(p|div|li|h\d)>|<br\s*\/?>/gi,'\n'),'text/html');
+  return (d.body.textContent||'').replace(/\u00a0/g,' ').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim().slice(0,2500);
+}
+const orig=v=>[...new Set(txt(v).split('|').map(x=>x.trim()).filter(Boolean))].join(' | ');
+function parseSubs(rows,hi){
+  const head=rows[hi].map(txt),ix=n=>colIndex(head,n,false),iId=colIndex(head,'Id',true);
+  const out=[];
+  for(const r of rows.slice(hi+1)){
+    const id=txt(r[iId]);if(!id)continue;
+    out.push({id,proj:txt(r[ix('Projeto')]),nome:txt(r[ix('Nome')]),def:htmlTxt(r[ix('Definição')]),status:txt(r[ix('Status')]),
+      inicio:pdate(r[ix('Data de início')]),prazo:pdate(r[ix('Data de expiração inicial')]),prazoRev:pdate(r[ix('Data de expiração revisada')]),
+      conclusao:pdate(r[ix('Data de conclusão')]),resp:txt(r[ix('Responsável')])});
+  }
+  return out;
+}
 function parseActions(rows,hi){
   const head=rows[hi].map(txt);
   const ix=n=>colIndex(head,n,false);
@@ -485,7 +521,9 @@ function parseActions(rows,hi){
       inicio:pdate(r[ix('Data de início')]),prazo:pdate(r[ix('Data de expiração inicial')]),prazoRev:pdate(r[ix('Data de expiração revisada')]),
       conclusao:pdate(r[ix('Data de conclusão')]),abandonada:pdate(r[ix('Data Abandonada')]),resp:txt(r[ix('Responsável')]),
       revisoes:+(r[ix('N.º de revisões')]||0),progresso:r[ix('Progresso')]==null||r[ix('Progresso')]===''?null:+r[ix('Progresso')],
-      evTitulo:txt(r[ix('Incidentes \\ Eventos')]),criadoEm:pdate(r[ix('Criado em')])
+      evTitulo:txt(r[ix('Incidentes \\ Eventos')]),criadoEm:pdate(r[ix('Criado em')]),
+      cx:txt(r[ix('Complexidade')]),def:htmlTxt(r[ix('Definição')]),
+      oPG:orig(r[ix('Planos de ação global')]),oRS:orig(r[ix('EMS Hazards Analysis SF \\ Análise de perigos')]),oEV:orig(r[ix('Incidentes \\ Eventos')])
     });
   }
   return out;
@@ -524,6 +562,8 @@ async function readFile(file){
     if(findHeader(rows,'titulo do evento')>=0)return{kind:'info',v:2,data:parseInfo(rows,hi),name:file.name};
     return{kind:'events',data:parseEvents(rows,hi),name:file.name};
   }
+  const hp=findHeader(rows,'projeto');
+  if(hp>=0&&findHeader(rows,'fontes')<0&&rows[hp].some(c=>norm(c)==='data de expiracao inicial'))return{kind:'subs',data:parseSubs(rows,hp),name:file.name};
   hi=findHeader(rows,'fontes');
   if(hi>=0&&findHeader(rows,'nome')>=0)return{kind:'actions',data:parseActions(rows,hi),name:file.name};
   throw new Error('Não reconheci "'+file.name+'". Eventos×ações precisa de "ID do evento" e "Id"; risco por evento, de "ID do evento" e "Título do evento"; ações, de "Id" e "Fontes".');
@@ -536,7 +576,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -704,7 +744,7 @@ const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
 function renderMeta(){
   if(typeof renderViewerInfo==='function'&&M.mode==='repo')renderViewerInfo();
-  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos'],['pessoal','#metaPessoal']]){
+  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos'],['pessoal','#metaPessoal'],['subs','#metaSubs']]){
     const s=store[k];
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
@@ -1098,14 +1138,14 @@ async function handleFiles(files){
         const ok=await dbSet(r.kind,store[r.kind]);
         if(!ok)extra=' (não foi possível salvar no navegador, vale só até fechar)';
       }
-      done.push((r.kind==='pessoal'?'Movimentação pessoal':r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
+      done.push((r.kind==='subs'?'Subtarefas':r.kind==='pessoal'?'Movimentação pessoal':r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
     }catch(e){setStatus(e.message||String(e),'err');console.error(e);render();return}
   }
-  build();render();renderSos();renderNomesInfo();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
+  build();render();renderSos();renderNomesInfo();renderCA();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
 }
 $('#pick').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
@@ -1116,7 +1156,7 @@ function renderNomesInfo(){
   bar.hidden=!has;if(!has)return;
   const cnt={};for(const raw of new Set(store.events.data.map(r=>r.relatadoPor)))if(raw){const c=resolveNome(raw).conf;cnt[c]=(cnt[c]||0)+1}
   const ok=(cnt.pn||0)+(cnt.nome||0)+(cnt.manual||0),rev=(cnt.provavel||0)+(cnt.ambiguo||0)+(cnt.sem||0)+(cnt['pn-fora']||0);
-  $('#nomesInfo').textContent=`${ok} grafias ligadas a uma pessoa. ${rev} para revisar.`;
+  $('#nomesInfo').textContent=rev?`${rev} ${rev===1?'pendência':'pendências'}`:'Nenhuma pendência';
 }
 function openNomes(){
   const cont={};
@@ -1150,6 +1190,104 @@ $('#nmSave').onclick=async()=>{
   btn.disabled=false;
   if(ok){$('#nomesModal').hidden=true;build();render();renderNomesInfo()}
 };
+
+/* ---------- Controle de ações ---------- */
+const CA0=()=>({cx:'',orig:'',st:'',resp:'',atr:'',aDe:'',aAte:'',vDe:'',vAte:'',q:''});
+const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set()};
+const respNome=r=>String(r||'').replace(/\s+-\s+.*$/,'').trim();
+const caOrigens=a=>{const o=[];if(a.oPG)o.push(['Plano global',a.oPG]);if(a.oEV)o.push(['Evento',a.oEV]);if(a.oRS)o.push(['Risco alto',a.oRS]);return o};
+function caCalc(a,today,tipo){
+  const fechada=a.status==='Completo'||a.status==='Abandonado';
+  const fim=a.status==='Abandonado'?(a.abandonada??a.conclusao):a.conclusao;
+  let atraso=0;
+  if(a.prazo!=null){
+    if(fechada){if(fim!=null&&fim>a.prazo)atraso=Math.round((fim-a.prazo)/864e5)}
+    else if(today>a.prazo)atraso=Math.round((today-a.prazo)/864e5);
+  }
+  return{...a,fechada,fim,atraso,stx:(!fechada&&atraso>0)?'Atrasado':a.status,atrTipo:atraso?(fechada?'fechada':'aberta'):''};
+}
+function caModel(){
+  const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
+  const subs={};
+  for(const x of (store.subs?.data||[])){const c=caCalc(x,today);(subs[norm(x.proj)]??=[]).push(c)}
+  for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente'}
+  return acts;
+}
+function caOk(a,f,skip){
+  if(skip!=='cx'&&f.cx&&a.cx!==f.cx)return false;
+  if(skip!=='orig'&&f.orig&&!(f.orig==='Independente'?a.origs.length===0:a.origs.some(o=>o[0]===f.orig)))return false;
+  if(skip!=='st'&&f.st&&a.stx!==f.st)return false;
+  if(skip!=='resp'&&f.resp&&respNome(a.resp)!==f.resp)return false;
+  if(f.atr==='com'&&!a.atraso)return false;
+  if(f.atr==='aberta'&&a.atrTipo!=='aberta')return false;
+  if(f.atr==='fechada'&&a.atrTipo!=='fechada')return false;
+  if(f.atr==='sem'&&a.atraso)return false;
+  if(f.aDe&&!(a.inicio!=null&&a.inicio>=dUTC(f.aDe)))return false;
+  if(f.aAte&&!(a.inicio!=null&&a.inicio<dUTC(f.aAte)+864e5))return false;
+  if(f.vDe&&!(a.prazo!=null&&a.prazo>=dUTC(f.vDe)))return false;
+  if(f.vAte&&!(a.prazo!=null&&a.prazo<dUTC(f.vAte)+864e5))return false;
+  if(f.q){const k=norm(f.q);if(!norm(a.nome+' '+a.id+' '+a.resp+' '+a.origs.map(o=>o[1]).join(' ')+' '+a.def+' '+a.subs.map(x=>x.nome+' '+x.resp).join(' ')).includes(k))return false}
+  return true;
+}
+const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
+function caSubs(a){
+  if(!a.subs.length)return'';
+  return`<div class="small" style="margin:8px 0 4px"><b>Subtarefas (${a.subs.length})</b></div><table style="min-width:0"><thead><tr><th>ID</th><th>Subtarefa</th><th>Responsável</th><th>Status</th><th>Início</th><th>Vencimento</th><th>Concluída</th><th>Atraso (d)</th></tr></thead><tbody>${a.subs.map(x=>`<tr><td class="num">${esc(x.id)}</td><td class="t">${esc(x.nome)}</td><td>${esc(respNome(x.resp))}</td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td class="num">${fdate(x.inicio)}</td><td class="num">${fdate(x.prazo)}</td><td class="num">${fdate(x.fim)}</td><td>${atrCell(x)}</td></tr>`).join('')}</tbody></table>`;
+}
+function caDetail(a){
+  const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
+  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
+  <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`+caSubs(a);
+}
+function renderCA(){
+  const t=$('#tileCA'),box=$('#caBody');if(!t||!box)return;
+  const raw=store.actions?.data||[];
+  if(!raw.length){t.textContent='Nenhum dado carregado ainda.';box.innerHTML='<div class="empty">Ainda não há ações. '+(M.mode==='repo'?'Quem atualiza o painel entra pelo cadeado no canto superior direito.':'Use o cadeado no canto superior direito para enviar a planilha de ações.')+'</div>';return}
+  if(raw[0].cx===undefined){t.textContent='Reenvie a planilha de ações.';box.innerHTML='<div class="msg">A planilha de ações guardada é de uma versão anterior e não tem as colunas novas (origem, definição, complexidade). Envie o arquivo de ações de novo pelo cadeado.</div>';return}
+  const all=caModel(),f=ca.f;
+  const nAb=all.filter(a=>!a.fechada).length,nAt=all.filter(a=>a.stx==='Atrasado').length;
+  t.innerHTML=`<b>${nAb}</b> ações abertas<br><span style="opacity:.8">${nAt} atrasadas, de ${all.length} no total</span>`;
+  const cnt=(dim,get)=>{const m=new Map();for(const a of all)if(caOk(a,f,dim)){for(const v of get(a))m.set(v,(m.get(v)||0)+1)}return m};
+  const sel=(label,key,map,order)=>{
+    let ks=[...map.keys()];if(f[key]&&!map.has(f[key]))ks.push(f[key]);
+    ks=order?ks.sort((a,b)=>order.indexOf(a)-order.indexOf(b)):ks.sort((a,b)=>a.localeCompare(b,'pt'));
+    return`<label>${label}<select data-c="${key}"><option value="">Todos</option>${ks.map(v=>`<option value="${esc(v)}"${v===f[key]?' selected':''}>${esc(v)} (${map.get(v)||0})</option>`).join('')}</select></label>`;
+  };
+  const rows=all.filter(a=>caOk(a,f));
+  const [sk,sd]=ca.sort,gv={ab:a=>a.inicio,tipo:a=>a.cx,nome:a=>a.nome,orig:a=>a.origTxt,st:a=>a.stx,ve:a=>a.prazo,at:a=>a.atraso};
+  rows.sort((x,y)=>{const a=gv[sk](x),b=gv[sk](y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (typeof a==='string'?a.localeCompare(b,'pt'):a-b)*sd});
+  const view=rows.slice(0,ca.n);
+  const th2=(k,l)=>`<th><button data-cs="${k}" title="Ordenar">${l}${sk===k?(sd>0?' ▲':' ▼'):''}</button></th>`;
+  const semSubs=!store.subs?'<div class="msg">A planilha de subtarefas ainda não foi enviada. Envie pelo cadeado para ver as subtarefas dentro de cada plano.</div>':'';
+  const ostr=['Plano global','Evento','Risco alto','Independente'];
+  box.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">${semSubs}
+  <div class="filters">
+   ${sel('Tipo','cx',cnt('cx',a=>[a.cx||'(sem tipo)']))}
+   ${sel('Origem','orig',cnt('orig',a=>a.origs.length?a.origs.map(o=>o[0]):['Independente']),ostr)}
+   ${sel('Status','st',cnt('st',a=>[a.stx]),['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'])}
+   ${sel('Responsável','resp',cnt('resp',a=>[respNome(a.resp)]))}
+   <label>Atraso<select data-c="atr"><option value="">Todos</option>${[['com','Com atraso'],['aberta','Em atraso agora'],['fechada','Fechadas com atraso'],['sem','Sem atraso']].map(([v,l])=>`<option value="${v}"${f.atr===v?' selected':''}>${l}</option>`).join('')}</select></label>
+   <label>Abertura de<input type="date" data-c="aDe" value="${esc(f.aDe)}" max="${esc(f.aAte)}"></label>
+   <label>Abertura até<input type="date" data-c="aAte" value="${esc(f.aAte)}" min="${esc(f.aDe)}"></label>
+   <label>Vencimento de<input type="date" data-c="vDe" value="${esc(f.vDe)}" max="${esc(f.vAte)}"></label>
+   <label>Vencimento até<input type="date" data-c="vAte" value="${esc(f.vAte)}" min="${esc(f.vDe)}"></label>
+   <label>Buscar<input type="search" data-c="q" value="${esc(f.q)}" placeholder="nome, ID, origem, responsável"></label>
+   <button class="btn ghost" type="button" id="caReset">Limpar filtros</button>
+  </div>
+  <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
+  <div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
+  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td>${esc(a.cx)}</td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="7">${caDetail(a)}</td></tr>`:''}`}).join('')||'<tr><td colspan="7" class="small">Nenhuma ação com esses filtros.</td></tr>'}
+  </tbody></table></div>
+  ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}</div>`;
+  box.querySelectorAll('[data-c]').forEach(el=>{
+    const h=()=>{f[el.dataset.c]=el.value;ca.n=150;renderCA()};
+    el.addEventListener(el.type==='search'?'input':'change',el.type==='search'?(()=>{const p=el.selectionStart;h();const n=box.querySelector('[data-c="q"]');n.focus();n.setSelectionRange(p,p)}):h);
+  });
+  box.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const k=b.dataset.cs;ca.sort=ca.sort[0]===k?[k,-ca.sort[1]]:[k,k==='ab'||k==='at'?-1:1];renderCA()});
+  box.querySelectorAll('tr[data-ca]').forEach(r=>{const tg=()=>{const k=r.dataset.ca;ca.open.has(k)?ca.open.delete(k):ca.open.add(k);renderCA()};r.onclick=tg;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}});
+  $('#caReset').onclick=()=>{ca.f=CA0();ca.n=150;renderCA()};
+  const mo=$('#caMore');if(mo)mo.onclick=()=>{ca.n+=150;renderCA()};
+}
 
 /* ---------- SOS Liderança ---------- */
 const MES_N=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -1288,15 +1426,15 @@ $('#mSave').onclick=async()=>{
 };
 
 function route(){
-  const k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':'home';
-  $('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';
+  const k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':'home';
+  $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes'},after:null};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -1416,7 +1554,7 @@ async function loadRepoData(){
 const SS='hubgpar.vk';
 function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
 async function enterHub(key){
-  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderNomesInfo();
+  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderNomesInfo();renderCA();
 }
 $('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -1441,9 +1579,9 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.actions=(await dbGet('actions'))||null;
+    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.actions=(await dbGet('actions'))||null;
   }
-  renderLock();build();render();renderSos();renderNomesInfo();
+  renderLock();build();render();renderSos();renderNomesInfo();renderCA();
 })();
 })();
 </script>
