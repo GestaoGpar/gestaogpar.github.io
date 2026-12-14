@@ -208,6 +208,7 @@ body.locked .view{display:none!important}
 .mgrid input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;min-width:0}
 .mgrid input[type=checkbox]{width:18px;height:18px;justify-self:center}.mexc{display:flex;flex-direction:column;gap:4px}.exl{display:flex;gap:8px;align-items:center;font-size:14px}
 .mgrid .h{font-size:12px;font-weight:700;color:var(--muted)}
+.nmgrid{grid-template-columns:minmax(0,1fr) 56px minmax(0,1.2fr)}.mgrid .cf{font-size:11.5px;color:var(--muted)}
 .mbox.wide{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
 @media(max-width:560px){.mgrid{grid-template-columns:1fr 70px 60px}.mgrid .nm,.mgrid .h:nth-child(3){display:none}}body.locked #lockBox{display:none}
 .gate{max-width:420px;margin:48px auto;display:flex;flex-direction:column;gap:12px}
@@ -262,6 +263,10 @@ body.locked .view{display:none!important}
         <b>4. SOS Liderança (Excel do SharePoint)</b>
         <span class="meta" id="metaSos">Nenhum arquivo carregado.</span>
       </div>
+      <div class="drop" id="dropPessoal" data-kind="pessoal">
+        <b>5. Movimentação pessoal (Excel com Nº pessoal e Nome completo)</b>
+        <span class="meta" id="metaPessoal">Nenhum arquivo carregado.</span>
+      </div>
       <div class="drop" id="dropInfo" data-kind="info">
         <b>3. Eventos com risco (CSV, opcional)</b>
         <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
@@ -278,6 +283,18 @@ body.locked .view{display:none!important}
   </section>
 
     <div class="row" style="justify-content:space-between;align-items:center"><span class="small" id="upWho"></span><button class="btn ghost" type="button" id="upLogout">Sair do modo edição</button></div>
+  </div>
+</div>
+
+<div class="modal" id="nomesModal" hidden role="dialog" aria-modal="true" aria-labelledby="nomesT">
+  <div class="mbox wide">
+    <h2 id="nomesT">Vincular nomes do "Relatado por"</h2>
+    <div class="small">Os nomes abaixo não puderam ser ligados com segurança a uma pessoa da movimentação pessoal. Escolha a pessoa certa (digite o nome ou o PN) e salve. A escolha fica gravada e vale para as próximas importações. Linhas já preenchidas são sugestões: salvar as confirma.</div>
+    <div class="row" style="justify-content:flex-start;align-items:center"><label style="flex-direction:row;align-items:center;gap:8px">Buscar<input id="nmQ" style="width:220px" placeholder="parte do texto digitado"></label></div>
+    <div class="mgrid nmgrid" id="nmGrid"></div>
+    <datalist id="nmList"></datalist>
+    <div id="nmMsg" class="msg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" id="nmCancel">Cancelar</button><button class="btn" type="button" id="nmSave">Salvar vínculos</button></div>
   </div>
 </div>
 
@@ -327,6 +344,7 @@ body.locked .view{display:none!important}
   </div>
 
   <div class="small" id="viewerInfo" hidden></div>
+  <div class="row" id="nomesBar" style="justify-content:flex-start;align-items:center;flex-wrap:wrap" hidden><button class="btn ghost" type="button" id="nomesBtn">Vincular nomes (Relatado por)</button><span class="small" id="nomesInfo"></span></div>
 
   <div id="content"></div>
 </main>
@@ -468,7 +486,21 @@ function parseSos(rows,hi){
   }
   return out;
 }
+const isPN=c=>/^n.{0,2}\s*pessoal$/.test(norm(c));
+function parseRoster(rows){
+  const hi=rows.findIndex(r=>r.some(isPN)&&r.some(c=>norm(c)==='nome completo'));
+  if(hi<0)return null;
+  const h=rows[hi],iP=h.findIndex(isPN),iN=h.findIndex(c=>norm(c)==='nome completo'),iU=h.findIndex(c=>norm(c).startsWith('unidade org'));
+  const out=[];
+  for(const r of rows.slice(hi+1)){const pn=txt(r[iP]).replace(/\.0$/,''),nome=txt(r[iN]);if(pn&&nome)out.push({pn,nome,unid:iU>=0?txt(r[iU]):''})}
+  return out;
+}
 async function readFile(file){
+  if(/\.xlsx?$/i.test(file.name)){
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let all=[];
+    for(const n of wb.SheetNames){const rr=parseRoster(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false}));if(rr)all=all.concat(rr)}
+    if(all.length){const seen=new Set();return{kind:'pessoal',data:all.filter(p=>!seen.has(p.pn)&&seen.add(p.pn)),name:file.name}}
+  }
   const rows=await fileToTable(file);
   const hs=findHeader(rows,'lider');
   if(hs>=0&&rows[hs].some(c=>norm(c).startsWith('gerencia e area')))return{kind:'sos',data:parseSos(rows,hs),name:file.name};
@@ -489,7 +521,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null,sos:null,metas:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -502,8 +534,56 @@ function actState(a,today){
   const stx=(!fechada&&prazo&&today>prazo)?'Atrasado':a.status;
   return{...a,prazoVig:prazo,fechada,tempo,idade,atraso,fim,stx};
 }
+/* ---------- Vínculo de nomes (Relatado por) ---------- */
+const NSTOP=new Set(['DE','DA','DO','DAS','DOS','E']),NNOISE=new Set(['PN','MATRICULA','MAT','NUM','NO']);
+const nTok=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim().split(' ').filter(t=>t&&!NSTOP.has(t));
+const nKey=s=>nTok(s).join(' ');
+function lev1(a,b){ // distância de edição <=1
+  if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+  if(a.length===b.length)return a.slice(i+1)===b.slice(i+1);
+  return a.length>b.length?a.slice(i+1)===b.slice(i):b.slice(i+1)===a.slice(i);
+}
+const tokOk=(a,b)=>a===b||(a.length>=3&&b.startsWith(a))||(a.length>=5&&b.length>=5&&lev1(a,b));
+const pnLabel=p=>p.pn+' - '+p.nome.toUpperCase();
+const NM={ros:[],byPn:new Map(),cache:new Map(),pnBest:new Map()};
+const pnClean=p=>String(p).replace(/^0+/,'');
+function prepNomes(raws){
+  const all=(store.pessoal?.data||[]).map(p=>({...p,toks:nTok(p.nome),label:pnLabel(p)}));
+  NM.ros=all.filter(p=>!p.off);
+  NM.byPn=new Map(all.map(p=>[pnClean(p.pn),p]));NM.cache=new Map();NM.pnBest=new Map();
+  for(const raw of raws){
+    const m=String(raw||'').match(/(?<!\d)\d{5,9}(?!\d)/);if(!m)continue;
+    const nm=nTok(String(raw).replace(m[0],' ')).filter(t=>!NNOISE.has(t)).join(' '),k=pnClean(m[0]);
+    if(nm.length>(NM.pnBest.get(k)||'').length)NM.pnBest.set(k,nm);
+  }
+}
+function resolveNome(raw){
+  raw=String(raw||'').replace(/\s+/g,' ').trim();
+  if(NM.cache.has(raw))return NM.cache.get(raw);
+  let r;
+  const ov=store.nomes?.data?.[nKey(raw)],ovPn=ov&&(typeof ov==='string'?ov:ov.pn);
+  const pers=ovPn&&NM.byPn.get(pnClean(ovPn));
+  if(!raw)r={label:'',conf:'vazio'};
+  else if(pers)r={label:pers.label,conf:'manual'};
+  else if(ovPn&&ov.nome)r={label:ovPn+' - '+ov.nome,conf:'manual'};
+  else{
+    const m=raw.match(/(?<!\d)\d{5,9}(?!\d)/);
+    if(m){
+      const p=NM.byPn.get(pnClean(m[0]));
+      r=p?{label:p.label,conf:'pn'}:{label:m[0]+(NM.pnBest.get(pnClean(m[0]))?' - '+NM.pnBest.get(pnClean(m[0])):''),conf:'pn-fora'};
+    }else{
+      const t=nTok(raw).filter(x=>!NNOISE.has(x));
+      const cand=t.length?NM.ros.filter(p=>t.every(a=>p.toks.some(b=>tokOk(a,b)))):[];
+      if(cand.length===1)r={label:cand[0].label,conf:t.length>=2?'nome':'provavel',sug:cand[0].label};
+      else r={label:t.join(' ')||raw.toUpperCase(),conf:cand.length>1?'ambiguo':'sem'};
+    }
+  }
+  NM.cache.set(raw,r);return r;
+}
 function build(){
   if(!store.events||!store.actions){model=null;return}
+  prepNomes(store.events.data.map(r=>r.relatadoPor));
   const today=todayUTC();
   const csv=new Map(store.actions.data.map(a=>[a.id,a]));
   const evMap=new Map();
@@ -513,7 +593,7 @@ function build(){
   for(const r of store.events.data){
     if(r.data!=null&&r.data<CORTE){excl.add(r.ev);if(r.actId)exclAct.add(r.actId);continue}
     let e=evMap.get(r.ev);
-    if(!e){e=evMap.set(r.ev,{ev:r.ev,data:r.data,classe:r.classe,tipo:r.tipo,depto:r.depto,local:r.local,titulo:r.titulo,relato:r.relato,sif:r.sif,relatadoPor:r.relatadoPor,incId:r.incId,acts:new Map()}).get(r.ev)}
+    if(!e){e=evMap.set(r.ev,{ev:r.ev,data:r.data,classe:r.classe,tipo:r.tipo,depto:r.depto,local:r.local,titulo:r.titulo,relato:r.relato,sif:r.sif,relatadoPor:store.pessoal?resolveNome(r.relatadoPor).label:r.relatadoPor,relatadoPorRaw:r.relatadoPor,incId:r.incId,acts:new Map()}).get(r.ev)}
     if(!e.incId&&r.incId)e.incId=r.incId;
     if(r.actId&&!e.acts.has(r.actId)){
       linkedIds.add(r.actId);
@@ -575,7 +655,7 @@ const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
 function renderMeta(){
   if(typeof renderViewerInfo==='function'&&M.mode==='repo')renderViewerInfo();
-  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos']]){
+  for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos'],['pessoal','#metaPessoal']]){
     const s=store[k];
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
@@ -955,6 +1035,7 @@ async function handleFiles(files){
     try{
       const r=await readFile(f);
       if(!r.data.length)throw new Error('"'+f.name+'" não tem linhas de dados.');
+      if(r.kind==='pessoal'&&store.pessoal){const ns=new Set(r.data.map(p=>p.pn));r.data=r.data.concat(store.pessoal.data.filter(p=>!ns.has(p.pn)).map(p=>({...p,off:true})))}
       store[r.kind]={data:r.data,name:r.name,loadedAt:Date.now(),v:r.v};
       let extra='';
       if(M.mode==='repo'){
@@ -965,17 +1046,58 @@ async function handleFiles(files){
         const ok=await dbSet(r.kind,store[r.kind]);
         if(!ok)extra=' (não foi possível salvar no navegador, vale só até fechar)';
       }
-      done.push((r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
+      done.push((r.kind==='pessoal'?'Movimentação pessoal':r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
     }catch(e){setStatus(e.message||String(e),'err');console.error(e);render();return}
   }
-  build();render();renderSos();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
+  build();render();renderSos();renderNomesInfo();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
 }
 $('#pick').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
+
+function renderNomesInfo(){
+  const bar=$('#nomesBar');if(!bar)return;
+  const has=store.pessoal&&store.events&&store.events.data.some(r=>r.relatadoPor);
+  bar.hidden=!has;if(!has)return;
+  const cnt={};for(const raw of new Set(store.events.data.map(r=>r.relatadoPor)))if(raw){const c=resolveNome(raw).conf;cnt[c]=(cnt[c]||0)+1}
+  const ok=(cnt.pn||0)+(cnt.nome||0)+(cnt.manual||0),rev=(cnt.provavel||0)+(cnt.ambiguo||0)+(cnt.sem||0)+(cnt['pn-fora']||0);
+  $('#nomesInfo').textContent=`${ok} grafias ligadas a uma pessoa. ${rev} para revisar.`;
+}
+function openNomes(){
+  const cont={};
+  for(const r of store.events.data){const raw=String(r.relatadoPor||'').replace(/\s+/g,' ').trim();if(raw)cont[raw]=(cont[raw]||0)+1}
+  const ORD={ambiguo:0,sem:1,provavel:2,'pn-fora':3};
+  const itens=Object.entries(cont).map(([raw,n])=>({raw,n,r:resolveNome(raw)})).filter(x=>x.r.conf in ORD)
+    .sort((a,b)=>ORD[a.r.conf]-ORD[b.r.conf]||b.n-a.n);
+  const CL={ambiguo:'vários possíveis',sem:'sem correspondência',provavel:'provável',['pn-fora']:'PN fora da movimentação'};
+  $('#nmList').innerHTML=NM.ros.map(p=>`<option value="${esc(p.label)}"></option>`).join('');
+  $('#nmGrid').innerHTML='<div class="h">Como foi digitado</div><div class="h">Qtd</div><div class="h">Pessoa</div>'+itens.map(x=>`<div class="nmrow" data-q="${esc(norm(x.raw))}"><span>${esc(x.raw)}</span><div class="cf">${CL[x.r.conf]}</div></div><div class="num nmrow" data-q="${esc(norm(x.raw))}">${x.n}</div><input class="nmrow" data-q="${esc(norm(x.raw))}" data-raw="${esc(x.raw)}" list="nmList" value="${esc(x.r.sug||''||'')}" placeholder="PN - NOME" aria-label="Pessoa para ${esc(x.raw)}">`).join('');
+  $('#nmMsg').hidden=true;$('#nmQ').value='';$('#nomesModal').hidden=false;
+}
+$('#nomesBtn').onclick=()=>{ if(M.mode==='repo'&&!M.token){M.after=openNomes;openLogin()}else openNomes() };
+$('#nmCancel').onclick=()=>{$('#nomesModal').hidden=true};
+$('#nomesModal').addEventListener('click',e=>{if(e.target.id==='nomesModal')$('#nomesModal').hidden=true});
+$('#nmQ').oninput=e=>{const q=norm(e.target.value);document.querySelectorAll('#nmGrid .nmrow').forEach(el=>{el.style.display=!q||el.dataset.q.includes(q)?'':'none'})};
+$('#nmSave').onclick=async()=>{
+  const msg=$('#nmMsg'),btn=$('#nmSave'),map={...(store.nomes?.data||{})},bad=[];
+  document.querySelectorAll('#nmGrid input[data-raw]').forEach(i=>{
+    const k=nKey(i.dataset.raw),v=i.value.trim();
+    if(!v){delete map[k];return}
+    const m=v.match(/^\s*(\d+)\s*-/),p=m&&NM.byPn.get(pnClean(m[1]));
+    if(p)map[k]={pn:p.pn,nome:p.nome.toUpperCase()};else bad.push(i.dataset.raw);
+  });
+  if(bad.length){msg.hidden=false;msg.className='msg err';msg.textContent='Escolha a pessoa na lista (formato "PN - NOME") para: '+bad.slice(0,3).join('; ')+(bad.length>3?'…':'');return}
+  btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
+  store.nomes={name:'nomes',loadedAt:Date.now(),v:1,data:map};
+  let ok=true;
+  if(M.mode==='repo'){const r=await publishKind('nomes');if(!r.ok){ok=false;msg.className='msg err';msg.textContent=r.msg}}
+  else await dbSet('nomes',store.nomes);
+  btn.disabled=false;
+  if(ok){$('#nomesModal').hidden=true;build();render();renderNomesInfo()}
+};
 
 /* ---------- SOS Liderança ---------- */
 const MES_N=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -1122,7 +1244,7 @@ window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas'},after:null};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -1242,7 +1364,7 @@ async function loadRepoData(){
 const SS='hubgpar.vk';
 function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
 async function enterHub(key){
-  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();
+  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderNomesInfo();
 }
 $('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -1267,9 +1389,9 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.actions=(await dbGet('actions'))||null;
+    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.actions=(await dbGet('actions'))||null;
   }
-  renderLock();build();render();renderSos();
+  renderLock();build();render();renderSos();renderNomesInfo();
 })();
 })();
 </script>
