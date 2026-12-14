@@ -187,6 +187,18 @@ td.t{min-width:260px;max-width:420px;overflow-wrap:anywhere}
 td.num{white-space:nowrap}
 tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}
 tr.sub td{background:var(--bg);padding:10px 14px}
+tr.subr td{background:var(--bg);font-size:13px}
+tr.subr td.t{padding-left:28px}
+.msel{position:relative;display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.msel-b{font:inherit;font-size:13.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:190px;max-width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;text-align:left}
+.msel-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msel-b i{flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translate(-2px,-2px)}
+.msel-p{position:absolute;z-index:40;top:calc(100% + 4px);left:0;width:min(300px,86vw);max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px rgba(0,20,26,.22);padding:6px;display:flex;flex-direction:column;gap:2px}
+.msel-p[hidden]{display:none}
+.mopt{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13.5px;color:var(--fg)}
+.mopt:hover{background:var(--bg)}
+.mopt span{flex:1;min-width:0}
+.mopt em{font-style:normal;color:var(--muted);font-size:12px}
 .pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap}
 .p-ok{background:var(--ok-bg);color:var(--ok)}.p-warn{background:var(--warn-bg);color:var(--warn)}.p-bad{background:var(--bad-bg);color:var(--bad)}.p-idle{background:var(--idle-bg);color:var(--idle)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -470,6 +482,7 @@ function parseEvents(rows,hi){
     out.push({
       ev,data:pdate(g(r,ix('Data do evento'))),classe:txt(g(r,ix('Classificação'))),tipo:txt(g(r,ix('Tipo')))||'(sem tipo)',
       depto:txt(g(r,ix('Departamentos'))),local:txt(g(r,ix('Local'))),titulo:txt(g(r,ix('Título')))||txt(g(r,ix('Área específica'))),
+      tit:txt(g(r,ix('Título'))),cons:txt(g(r,ix('Consequência'))),
       relato:txt(g(r,ix('Relatório'))),sif:txt(g(r,ix('SIF?'))),relatadoPor:txt(g(r,ix('Relatado por'))),
       incId:txt(g(r,iInc)),actId:txt(g(r,iAct)),
       aStatus:txt(g(r,ix('Status'))),aInicio:pdate(g(r,ix('Data de início'))),aPrazo:pdate(g(r,ix('Data de expiração inicial'))),
@@ -488,7 +501,7 @@ function parseInfo(rows,hi){
   for(const r of rows.slice(hi+1)){
     const ev=txt(r[iEv]);if(!ev)continue;
     out.push({ev,idInterno:iId<0?'':txt(r[iId]),risco:txt(r[ix('Actual Gravidade')]),local:txt(r[iLoc]),titulo:txt(r[ix('Título do evento')]),
-      relatada:pdate(r[ix('Data relatada')]),aprovacao:pdate(r[ix('Data de aprovação')])});
+      imp:Number(txt(r[ix('Contagem de Impactos')]))||0,relatada:pdate(r[ix('Data relatada')]),aprovacao:pdate(r[ix('Data de aprovação')])});
   }
   return out;
 }
@@ -636,6 +649,27 @@ function resolveNome(raw){
   }
   NM.cache.set(raw,r);return r;
 }
+/* Incidente x relato: um evento com "Título" preenchido na planilha de eventos (ou com contagem de impactos > 0 na de risco) é um incidente, não um relato. O campo "Tipo" não serve, pois é lançado errado. */
+const CONS_COD={'acidente com perda de tempo':'CPT','acidente sem perda de tempo':'SPT','atendimento ambulatorial':'AA'};
+function codTitulo(t){
+  const x=norm(t).replace(/^[^a-z0-9]+/,'');
+  if(/^(psif|pisf)\b/.test(x))return'PSIF';
+  const m=x.match(/^(aa|cpt|spt|ps|nci)\b/);if(m)return m[1].toUpperCase();
+  if(/^primeiros socorros/.test(x))return'PS';
+  return'';
+}
+const grpDe=c=>c==='PSIF'?'PSIF':c==='NCI'?'NCI':c==='Relato'?'Relatos':c==='Outros'?'Outros':'Acidentes';
+function evInfoMap(){
+  const info=new Map((store.info?store.info.data:[]).map(r=>[r.ev,r]));
+  const m=new Map();
+  for(const r of store.events.data){
+    let e=m.get(r.ev);if(!e){e={tit:'',cons:''};m.set(r.ev,e)}
+    if(!e.tit&&r.tit)e.tit=r.tit;if(!e.cons&&r.cons)e.cons=r.cons;
+  }
+  for(const [k,e] of m){const i=info.get(k);e.inc=!!e.tit||!!(i&&i.imp>0);
+    e.cod=e.inc?(codTitulo(e.tit)||CONS_COD[norm(e.cons)]||''):''}
+  return m;
+}
 function build(){
   if(!store.events||!store.actions){model=null;return}
   prepNomes(store.events.data.map(r=>r.relatadoPor));
@@ -644,9 +678,10 @@ function build(){
   const evMap=new Map();
   const linkedIds=new Set();
   let semCsv=0;
-  const CORTE=Date.UTC(2025,0,1),excl=new Set(),exclAct=new Set();
+  const CORTE=Date.UTC(2025,0,1),excl=new Set(),exclAct=new Set(),incSet=new Set(),EI=evInfoMap();
   for(const r of store.events.data){
     if(r.data!=null&&r.data<CORTE){excl.add(r.ev);if(r.actId)exclAct.add(r.actId);continue}
+    if(EI.get(r.ev).inc){incSet.add(r.ev);if(r.actId)linkedIds.add(r.actId);continue}
     let e=evMap.get(r.ev);
     if(!e){e=evMap.set(r.ev,{ev:r.ev,data:r.data,classe:r.classe,tipo:r.tipo,depto:r.depto,local:r.local,titulo:r.titulo,relato:r.relato,sif:r.sif,relatadoPor:store.pessoal?resolveNome(r.relatadoPor).label:r.relatadoPor,relatadoPorRaw:r.relatadoPor,incId:r.incId,acts:new Map()}).get(r.ev)}
     if(!e.incId&&r.incId)e.incId=r.incId;
@@ -689,7 +724,7 @@ function build(){
   for(const e of events)for(const a of e.acts)byId.get(a.id).evs.push(e);
   for(const g of gerais)allActs.push({...g,evs:[]});
   const csvIdsLinked=[...linkedIds].filter(i=>csv.has(i)).length;
-  model={today,events,acts:allActs,gerais,exclEv:excl.size,exclAc:[...exclAct].filter(i=>!linkedIds.has(i)).length,semCsv,semInfo,temInfo:!!store.info,csvIdsLinked,totalLinked:linkedIds.size,
+  model={today,nInc:incSet.size,needsReup:store.events.data.length>0&&store.events.data[0].tit===undefined&&!(store.info&&store.info.data.some(r=>r.imp>0)),events,acts:allActs,gerais,exclEv:excl.size,exclAc:[...exclAct].filter(i=>!linkedIds.has(i)).length,semCsv,semInfo,temInfo:!!store.info,csvIdsLinked,totalLinked:linkedIds.size,
     rowsNoId:store.events.data.filter(r=>!r.actId).length};
 }
 
@@ -703,7 +738,7 @@ const f1=v=>v==null?'–':(Math.round(v*10)/10).toString().replace('.',',');
 const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:'',ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
 const PS=100;
 const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],concluido:['Concluído','p-ok']};
-const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
+const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'||a==='Agendado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
 const opts=(arr,sel)=>'<option value="">Todos</option>'+arr.map(v=>`<option${v===sel?' selected':''}>${esc(v)}</option>`).join('');
 const relName=l=>String(l).replace(/^\s*\d+\s*(-\s*)?/,'');
 const relList=evs=>uniq(evs.filter(e=>!store.pessoal||!['sem','ambiguo'].includes(resolveNome(e.relatadoPorRaw).conf)).map(e=>e.relatadoPor)).sort((a,b)=>(!relName(a))-(!relName(b))||relName(a).localeCompare(relName(b),'pt',{sensitivity:'base'})||a.localeCompare(b));
@@ -753,9 +788,9 @@ const BASE_F=()=>({tipo:'',local:'',relPor:'',risco:'',estado:'',q:'',de:'',ate:
 const BASE_A=()=>({estado:'',fonte:'',q:'',tipoVinc:'',ids:null});
 function go(key){
   const D={
-    'ev-aberto':()=>{ui.tab='relatos';ui.f={...BASE_F(),estado:'aberto'};ui.sort.relatos=['idade',-1]},
-    'ev-sem':()=>{ui.tab='relatos';ui.f={...BASE_F(),estado:'sem-acao'};ui.sort.relatos=['idade',-1]},
-    'ev-conc':()=>{ui.tab='relatos';ui.f={...BASE_F(),estado:'concluido'};ui.sort.relatos=['ref',-1]},
+    'ev-aberto':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'aberto'};ui.sort.relatos=['idade',-1]},
+    'ev-sem':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'sem-acao'};ui.sort.relatos=['idade',-1]},
+    'ev-conc':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'concluido'};ui.sort.relatos=['ref',-1]},
     'ac-atr':()=>{ui.tab='acoes';ui.af={...BASE_A(),estado:'atrasadas'};ui.sort.acoes=['atraso',-1]},
     'ac-ger':()=>{ui.tab='acoes';ui.af={...BASE_A(),estado:'abertas',tipoVinc:'ger'};ui.sort.acoes=['idade',-1]},
     'd-all':()=>{ui.tab='relatos'},
@@ -784,17 +819,14 @@ function render(){
   const c=$('#content');
   if(!model&&M.mode==='repo'&&!M.token){c.innerHTML=`<div class="panel empty">Ainda não há dados completos publicados.<br>Quem atualiza o painel entra pelo cadeado no canto superior direito.</div>`;return}
   if(!model){c.innerHTML=`<div class="panel empty">Suba os arquivos 1 e 2 acima para ver o acompanhamento. O arquivo 3 acrescenta risco e local.${store.events||store.actions?'<br>Falta o '+(store.events?'arquivo de ações':'arquivo de eventos')+'.':''}</div>`;return}
-  const m=model,E=m.events;
-  const ab=E.filter(e=>e.estado!=='concluido'),cl=E.filter(e=>e.estado==='concluido');
+  const m=model,E=ui.tab==='graficos'?gEv(ui.g,'estado'):filterEvents({...ui.f,estado:''});
+  const cl=E.filter(e=>e.estado==='concluido');
   const tempos=cl.map(e=>e.tempo).filter(v=>v!=null);
-  const acAb=m.acts.filter(a=>!a.fechada),acAtr=acAb.filter(a=>a.atraso>0);
-    c.innerHTML=`
+    c.innerHTML=`${m.needsReup?'<div class="msg">Para separar os incidentes (eventos com impacto) dos relatos, envie de novo a planilha de eventos e a de risco pelo cadeado.</div>':''}${m.nInc?`<div class="small" style="margin-bottom:8px">${m.nInc} incidentes (eventos com impacto: PSIF, acidentes, NCI) ficam fora desta página. Eles aparecem no Controle de ações.</div>`:''}
   <div class="kpis">
     <button type="button" data-go="ev-aberto" class="kpi ${E.filter(e=>e.estado==='aberto').length?'bad':'ok'}"><div class="v">${E.filter(e=>e.estado==='aberto').length}</div><div class="l">relatos com ação ainda aberta</div></button>
-    <button type="button" data-go="ev-sem" class="kpi warn"><div class="v">${E.filter(e=>e.estado==='sem-acao').length}</div><div class="l">relatos sem nenhuma ação criada (de ${E.length} no total)</div></button>
+    <button type="button" data-go="ev-sem" class="kpi warn"><div class="v">${E.filter(e=>e.estado==='sem-acao').length}</div><div class="l">relatos sem nenhuma ação criada (de ${E.length} no filtro)</div></button>
     <button type="button" data-go="ev-conc" class="kpi"><div class="v">${f0(avg(tempos))} d</div><div class="l">tempo médio até concluir um relato (mediana ${f0(med(tempos))} d, n=${tempos.length})</div></button>
-    <button type="button" data-go="ac-atr" class="kpi ${acAtr.length?'bad':'ok'}"><div class="v">${acAtr.length}</div><div class="l">ações abertas fora do prazo, de ${acAb.length} abertas</div></button>
-    <button type="button" data-go="ac-ger" class="kpi ${m.gerais.filter(a=>!a.fechada).length?'warn':''}"><div class="v">${m.gerais.filter(a=>!a.fechada).length}</div><div class="l">ações gerais abertas (sem relato vinculado)</div></button>
   </div>
   <div class="tabs" role="tablist">${[['relatos','Relatos'],['acoes','Ações'],['resumo','Dashboard'],['graficos','Gráficos'],['vinculo','Vínculo dos arquivos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
   <div id="tabbody"></div>`;
@@ -1192,8 +1224,8 @@ $('#nmSave').onclick=async()=>{
 };
 
 /* ---------- Controle de ações ---------- */
-const CA0=()=>({cx:'',orig:'',st:'',resp:'',atr:'',aDe:'',aAte:'',vDe:'',vAte:'',q:''});
-const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set()};
+const CA0=()=>({cx:[],orig:[],st:[],resp:[],aDe:'',aAte:'',vDe:'',vAte:'',q:''});
+const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set(),sel:'',tab:'lista'};
 const respNome=r=>String(r||'').replace(/\s+-\s+.*$/,'').trim();
 const caOrigens=a=>{const o=[];if(a.oPG)o.push(['Plano global',a.oPG]);if(a.oEV)o.push(['Evento',a.oEV]);if(a.oRS)o.push(['Risco alto',a.oRS]);return o};
 function caCalc(a,today,tipo){
@@ -1206,22 +1238,26 @@ function caCalc(a,today,tipo){
   }
   return{...a,fechada,fim,atraso,stx:(!fechada&&atraso>0)?'Atrasado':a.status,atrTipo:atraso?(fechada?'fechada':'aberta'):''};
 }
+const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,Outros:7,Relato:8};
 function caModel(){
   const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
+  const EI=store.events?evInfoMap():new Map(),byAct=new Map();
+  const byTit=new Map();
+  for(const e of EI.values())if(e.inc&&e.tit){const c=e.cod||'Outros',n=norm(e.tit);byTit.set(n,c);byTit.set(n.replace(/^[^a-z0-9]*(psif|pisf|nci|aa|cpt|spt|ps)\b[^a-z0-9]*(proativo|reativo)?[^a-z0-9]*/,''),c)}
+  for(const r of (store.events?.data||[])){if(!r.actId)continue;const e=EI.get(r.ev);const c=e.inc?(e.cod||'Outros'):'Relato';const l=byAct.get(r.actId)||[];l.push(c);byAct.set(r.actId,l)}
   const subs={};
   for(const x of (store.subs?.data||[])){const c=caCalc(x,today);(subs[norm(x.proj)]??=[]).push(c)}
-  for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente'}
+  for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente';
+    let cs=byAct.get(a.id);
+    if(!cs&&a.oEV){const c=codTitulo(a.oEV)||byTit.get(norm(a.oEV));cs=[c||'Relato']}
+    a.cat=cs?cs.sort((x,y)=>CAT_PRI[x]-CAT_PRI[y])[0]:'Outros';a.grp=grpDe(a.cat)}
   return acts;
 }
 function caOk(a,f,skip){
-  if(skip!=='cx'&&f.cx&&a.cx!==f.cx)return false;
-  if(skip!=='orig'&&f.orig&&!(f.orig==='Independente'?a.origs.length===0:a.origs.some(o=>o[0]===f.orig)))return false;
-  if(skip!=='st'&&f.st&&a.stx!==f.st)return false;
-  if(skip!=='resp'&&f.resp&&respNome(a.resp)!==f.resp)return false;
-  if(f.atr==='com'&&!a.atraso)return false;
-  if(f.atr==='aberta'&&a.atrTipo!=='aberta')return false;
-  if(f.atr==='fechada'&&a.atrTipo!=='fechada')return false;
-  if(f.atr==='sem'&&a.atraso)return false;
+  if(skip!=='cx'&&f.cx.length&&!f.cx.includes(a.grp))return false;
+  if(skip!=='orig'&&f.orig.length&&!f.orig.some(v=>v==='Independente'?a.origs.length===0:a.origs.some(o=>o[0]===v)))return false;
+  if(skip!=='st'&&f.st.length&&!f.st.includes(a.stx))return false;
+  if(skip!=='resp'&&f.resp.length&&!f.resp.includes(respNome(a.resp)))return false;
   if(f.aDe&&!(a.inicio!=null&&a.inicio>=dUTC(f.aDe)))return false;
   if(f.aAte&&!(a.inicio!=null&&a.inicio<dUTC(f.aAte)+864e5))return false;
   if(f.vDe&&!(a.prazo!=null&&a.prazo>=dUTC(f.vDe)))return false;
@@ -1230,14 +1266,78 @@ function caOk(a,f,skip){
   return true;
 }
 const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
-function caSubs(a){
-  if(!a.subs.length)return'';
-  return`<div class="small" style="margin:8px 0 4px"><b>Subtarefas (${a.subs.length})</b></div><table style="min-width:0"><thead><tr><th>ID</th><th>Subtarefa</th><th>Responsável</th><th>Status</th><th>Início</th><th>Vencimento</th><th>Concluída</th><th>Atraso (d)</th></tr></thead><tbody>${a.subs.map(x=>`<tr><td class="num">${esc(x.id)}</td><td class="t">${esc(x.nome)}</td><td>${esc(respNome(x.resp))}</td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td class="num">${fdate(x.inicio)}</td><td class="num">${fdate(x.prazo)}</td><td class="num">${fdate(x.fim)}</td><td>${atrCell(x)}</td></tr>`).join('')}</tbody></table>`;
-}
+const caSubRows=a=>a.subs.map(x=>`<tr class="subr"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td><span class="small">Responsável:</span> ${esc(respNome(x.resp))}</td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
 function caDetail(a){
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
-  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
-  <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`+caSubs(a);
+  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Complexidade:</b> ${esc(a.cx||'–')} · <b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
+  <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
+}
+const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
+const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
+const caSt=['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'];
+function caMetrics(rows,today){
+  const ab=rows.filter(a=>!a.fechada),at=rows.filter(a=>a.stx==='Atrasado');
+  const cl=rows.filter(a=>a.status==='Completo'&&a.prazo!=null&&a.fim!=null);
+  const noPrazo=cl.filter(a=>a.fim<=a.prazo).length;
+  const mAt=at.length?Math.round(at.reduce((t,a)=>t+a.atraso,0)/at.length):null;
+  const B=[['Atrasadas há mais de 90 d',a=>a.atraso>90,'var(--ch-bad)'],['Atrasadas há 31 a 90 d',a=>a.atraso>30&&a.atraso<=90,'#f26a6f'],['Atrasadas há 1 a 30 d',a=>a.atraso>=1&&a.atraso<=30,'#f6a3a6'],
+    ['Vencem em até 30 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today<=30*864e5,'var(--ch-open)'],['Vencem em 31 a 90 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today>30*864e5&&a.prazo-today<=90*864e5,'var(--ch-yel)'],
+    ['Vencem em mais de 90 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today>90*864e5,'var(--ch-ok)'],['Sem vencimento',a=>a.prazo==null,'var(--ch-gray)']];
+  const bk=B.map(([l,f,c])=>({l,c,n:ab.filter(f).length}));
+  return{ab,at,cl,noPrazo,mAt,bk};
+}
+function caMonthChart(rows,today){
+  const key=t=>{const d=new Date(t);return d.getUTCFullYear()*12+d.getUTCMonth()};
+  const now=key(today),start=now-11,O={},C={};
+  for(const a of rows){
+    if(a.inicio!=null){const k=key(a.inicio);if(k>=start&&k<=now)O[k]=(O[k]||0)+1}
+    if(a.status==='Completo'&&a.fim!=null){const k=key(a.fim);if(k>=start&&k<=now)C[k]=(C[k]||0)+1}
+  }
+  const ks=Array.from({length:12},(_,i)=>start+i),mx=Math.max(1,...ks.map(k=>Math.max(O[k]||0,C[k]||0)));
+  const W=720,H=250,l=10,r=10,top=24,bot=34,pw=(W-l-r)/12,ph=H-top-bot,bw=Math.min(22,pw/2-3);
+  let out='';
+  ks.forEach((k,i)=>{
+    const x0=l+i*pw+pw/2,yy=Math.floor(k/12),mm=k%12;
+    for(const [v,dx,c,nm] of [[O[k]||0,-bw-1,'var(--ch-open)','Abertas'],[C[k]||0,1,'var(--ch-ok)','Concluídas']]){
+      const h=v/mx*ph;
+      out+=`<rect x="${x0+dx}" y="${H-bot-h}" width="${bw}" height="${Math.max(h,v?1:0)}" style="fill:${c}"><title>${MESES[mm]}/${yy}: ${v} ${nm.toLowerCase()}</title></rect>`;
+      if(v)out+=`<text x="${x0+dx+bw/2}" y="${H-bot-h-4}" text-anchor="middle" class="ax">${v}</text>`;
+    }
+    out+=`<text x="${x0}" y="${H-bot+15}" text-anchor="middle" class="ax">${MESES[mm]}</text>`;
+    if(mm===0||i===0)out+=`<text x="${x0}" y="${H-bot+28}" text-anchor="middle" class="ax mes">${yy}</text>`;
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ações abertas e concluídas por mês"><line x1="${l}" x2="${W-r}" y1="${H-bot}" y2="${H-bot}" class="axl"/>${out}</svg>
+  <div class="lg"><span><span class="dot" style="background:var(--ch-open)"></span>Abertas no mês (data de início)</span><span><span class="dot" style="background:var(--ch-ok)"></span>Concluídas no mês</span></div>`;
+}
+function caChartsHTML(rows){
+  const today=todayUTC(),M=caMetrics(rows,today),f=ca.f;
+  if(!rows.length)return'<div class="empty">Nenhuma ação com esses filtros.</div>';
+  const tot=rows.length,pct=M.cl.length?Math.round(M.noPrazo/M.cl.length*100):null;
+  const by=(kf,series,sf)=>{const o={};for(const a of rows){const k=kf(a);const e=(o[k]??={total:0,segs:{}});e.total++;const sg=sf(a);e.segs[sg]=(e.segs[sg]||0)+1}return o};
+  const catO=by(a=>a.cat,0,a=>a.stx),catRows=CAT_ORDER.filter(c=>catO[c]).map(c=>({key:c,label:c,total:catO[c].total,segs:catO[c].segs}));
+  const rO=by(a=>respNome(a.resp)||'(sem responsável)',0,a=>a.stx),respRows=Object.entries(rO).map(([k,v])=>({key:k,label:k,total:v.total,segs:v.segs})).sort((a,b)=>b.total-a.total);
+  const stItems=caSt.map(l=>({label:l,n:rows.filter(a=>a.stx===l).length})).filter(x=>x.n);
+  const gItems=['PSIF','Acidentes','Relatos','NCI','Outros'].map(l=>({label:l,n:rows.filter(a=>a.grp===l).length})).filter(x=>x.n);
+  const bkColors={};M.bk.forEach(b=>bkColors[b.l]=b.c);
+  const bkRows=M.bk.filter(b=>b.n).map(b=>({key:b.l,label:b.l,total:b.n,segs:{[b.l]:b.n}}));
+  const hbNoClick=h=>h.replace(/data-pick="[^"]*"/g,'');
+  return`<div class="gx"><div class="kpis">
+   <div class="kpi"><div class="v">${tot}</div><div class="l">ações no filtro</div></div>
+   <div class="kpi"><div class="v">${M.ab.length}</div><div class="l">abertas (${pc(M.ab.length,tot)}%)</div></div>
+   <div class="kpi ${M.at.length?'bad':'ok'}"><div class="v">${M.at.length}</div><div class="l">atrasadas${M.mAt!=null?` (atraso médio de ${M.mAt} d)`:''}</div></div>
+   <div class="kpi"><div class="v">${pct==null?'–':pct+'%'}</div><div class="l">das concluídas foram no prazo (${M.noPrazo} de ${M.cl.length})</div></div></div>
+  <div class="gx-grid">
+   <section class="gx-card"><h3>Ações por categoria e status</h3><div class="gx-body">${hbarHTML(catRows,caSt,ST_COLOR,'cat',f.cx.length===1?'':'','ações')}${legendHTML(caSt,ST_COLOR,'st',f.st.length===1?f.st[0]:'')}</div></section>
+   <section class="gx-card"><h3>Abertas e concluídas por mês</h3><div class="gx-body">${caMonthChart(rows,today)}</div></section>
+  </div>
+  <div class="gx-grid">
+   <section class="gx-card"><h3>Ações abertas por prazo</h3><div class="gx-body">${bkRows.length?hbNoClick(hbarHTML(bkRows,M.bk.map(b=>b.l),bkColors,'x','','ações')):'<div class="empty">Nenhuma ação aberta.</div>'}</div></section>
+   <section class="gx-card"><h3>Responsável</h3><div class="gx-body">${hbarHTML(respRows,caSt,ST_COLOR,'resp',f.resp.length===1?f.resp[0]:'','ações')}</div></section>
+  </div>
+  <div class="gx-grid">
+   <section class="gx-card"><h3>Status</h3><div class="gx-body">${donutHTML(stItems,'st',f.st.length===1?f.st[0]:'',l=>ST_COLOR[l])}</div></section>
+   <section class="gx-card"><h3>Categoria</h3><div class="gx-body">${donutHTML(gItems,'grp',f.cx.length===1?f.cx[0]:'',l=>GRP_COLOR[l])}</div></section>
+  </div></div>`;
 }
 function renderCA(){
   const t=$('#tileCA'),box=$('#caBody');if(!t||!box)return;
@@ -1249,12 +1349,13 @@ function renderCA(){
   t.innerHTML=`<b>${nAb}</b> ações abertas<br><span style="opacity:.8">${nAt} atrasadas, de ${all.length} no total</span>`;
   const cnt=(dim,get)=>{const m=new Map();for(const a of all)if(caOk(a,f,dim)){for(const v of get(a))m.set(v,(m.get(v)||0)+1)}return m};
   const sel=(label,key,map,order)=>{
-    let ks=[...map.keys()];if(f[key]&&!map.has(f[key]))ks.push(f[key]);
+    let ks=[...map.keys()];for(const v of f[key])if(!map.has(v))ks.push(v);
     ks=order?ks.sort((a,b)=>order.indexOf(a)-order.indexOf(b)):ks.sort((a,b)=>a.localeCompare(b,'pt'));
-    return`<label>${label}<select data-c="${key}"><option value="">Todos</option>${ks.map(v=>`<option value="${esc(v)}"${v===f[key]?' selected':''}>${esc(v)} (${map.get(v)||0})</option>`).join('')}</select></label>`;
+    const n=f[key].length,txt=n===0?'Todos':n===1?f[key][0]:n+' selecionados';
+    return`<div class="msel" data-k="${key}"><span class="mlab">${label}</span><button type="button" class="msel-b" aria-expanded="${ca.sel===key}"><span>${esc(txt)}</span><i></i></button><div class="msel-p"${ca.sel===key?'':' hidden'}>${ks.map(v=>`<label class="mopt"><input type="checkbox" value="${esc(v)}"${f[key].includes(v)?' checked':''}><span>${esc(v)}</span><em>${map.get(v)||0}</em></label>`).join('')}<button type="button" class="btn ghost mclr">Limpar seleção</button></div></div>`;
   };
   const rows=all.filter(a=>caOk(a,f));
-  const [sk,sd]=ca.sort,gv={ab:a=>a.inicio,tipo:a=>a.cx,nome:a=>a.nome,orig:a=>a.origTxt,st:a=>a.stx,ve:a=>a.prazo,at:a=>a.atraso};
+  const [sk,sd]=ca.sort,gv={ab:a=>a.inicio,tipo:a=>CAT_PRI[a.cat],nome:a=>a.nome,orig:a=>a.origTxt,st:a=>a.stx,ve:a=>a.prazo,at:a=>a.atraso};
   rows.sort((x,y)=>{const a=gv[sk](x),b=gv[sk](y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (typeof a==='string'?a.localeCompare(b,'pt'):a-b)*sd});
   const view=rows.slice(0,ca.n);
   const th2=(k,l)=>`<th><button data-cs="${k}" title="Ordenar">${l}${sk===k?(sd>0?' ▲':' ▼'):''}</button></th>`;
@@ -1262,11 +1363,10 @@ function renderCA(){
   const ostr=['Plano global','Evento','Risco alto','Independente'];
   box.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">${semSubs}
   <div class="filters">
-   ${sel('Tipo','cx',cnt('cx',a=>[a.cx||'(sem tipo)']))}
+   ${sel('Categoria','cx',cnt('cx',a=>[a.grp]),['PSIF','Acidentes','Relatos','NCI','Outros'])}
    ${sel('Origem','orig',cnt('orig',a=>a.origs.length?a.origs.map(o=>o[0]):['Independente']),ostr)}
    ${sel('Status','st',cnt('st',a=>[a.stx]),['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'])}
    ${sel('Responsável','resp',cnt('resp',a=>[respNome(a.resp)]))}
-   <label>Atraso<select data-c="atr"><option value="">Todos</option>${[['com','Com atraso'],['aberta','Em atraso agora'],['fechada','Fechadas com atraso'],['sem','Sem atraso']].map(([v,l])=>`<option value="${v}"${f.atr===v?' selected':''}>${l}</option>`).join('')}</select></label>
    <label>Abertura de<input type="date" data-c="aDe" value="${esc(f.aDe)}" max="${esc(f.aAte)}"></label>
    <label>Abertura até<input type="date" data-c="aAte" value="${esc(f.aAte)}" min="${esc(f.aDe)}"></label>
    <label>Vencimento de<input type="date" data-c="vDe" value="${esc(f.vDe)}" max="${esc(f.vAte)}"></label>
@@ -1275,16 +1375,30 @@ function renderCA(){
    <button class="btn ghost" type="button" id="caReset">Limpar filtros</button>
   </div>
   <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
-  <div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
-  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td>${esc(a.cx)}</td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="7">${caDetail(a)}</td></tr>`:''}`}).join('')||'<tr><td colspan="7" class="small">Nenhuma ação com esses filtros.</td></tr>'}
+  <div class="tabs" role="tablist">${[['lista','Ações'],['graf','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" type="button" data-catab="${k}" aria-selected="${ca.tab===k}">${l}</button>`).join('')}</div>
+  ${ca.tab==='graf'?caChartsHTML(rows):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
+  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td><span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}">${esc(a.cat)}</span></td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="7">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="7" class="small">Nenhuma ação com esses filtros.</td></tr>'}
   </tbody></table></div>
-  ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}</div>`;
+  ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}`}</div>`;
+  box.querySelectorAll('[data-catab]').forEach(b=>b.onclick=()=>{ca.tab=b.dataset.catab;renderCA()});
+  box.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{
+    let k=el.dataset.pick,v=el.dataset.val;if(k==='cat'){v=grpDe(v);k='grp'}
+    const key={grp:'cx',st:'st',resp:'resp'}[k];if(!key)return;
+    f[key]=(f[key].length===1&&f[key][0]===v)?[]:[v];ca.n=150;renderCA()});
+  box.querySelectorAll('.msel').forEach(m=>{
+    const k=m.dataset.k,pan=m.querySelector('.msel-p');
+    m.querySelector('.msel-b').onclick=e=>{e.stopPropagation();ca.sel=ca.sel===k?'':k;renderCA()};
+    pan.onclick=e=>e.stopPropagation();
+    pan.querySelectorAll('input').forEach(i=>i.onchange=()=>{f[k]=[...pan.querySelectorAll('input:checked')].map(x=>x.value);ca.n=150;renderCA()});
+    m.querySelector('.mclr').onclick=()=>{f[k]=[];ca.n=150;renderCA()};
+  });
   box.querySelectorAll('[data-c]').forEach(el=>{
     const h=()=>{f[el.dataset.c]=el.value;ca.n=150;renderCA()};
     el.addEventListener(el.type==='search'?'input':'change',el.type==='search'?(()=>{const p=el.selectionStart;h();const n=box.querySelector('[data-c="q"]');n.focus();n.setSelectionRange(p,p)}):h);
   });
   box.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const k=b.dataset.cs;ca.sort=ca.sort[0]===k?[k,-ca.sort[1]]:[k,k==='ab'||k==='at'?-1:1];renderCA()});
   box.querySelectorAll('tr[data-ca]').forEach(r=>{const tg=()=>{const k=r.dataset.ca;ca.open.has(k)?ca.open.delete(k):ca.open.add(k);renderCA()};r.onclick=tg;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}});
+  if(!document._caOut){document._caOut=1;document.addEventListener('click',()=>{if(ca.sel){ca.sel='';if($('#caBody'))renderCA()}})}
   $('#caReset').onclick=()=>{ca.f=CA0();ca.n=150;renderCA()};
   const mo=$('#caMore');if(mo)mo.onclick=()=>{ca.n+=150;renderCA()};
 }
