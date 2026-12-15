@@ -679,7 +679,7 @@ function codTitulo(t){
   if(/^primeiros socorros/.test(x))return'PS';
   return'';
 }
-const grpDe=c=>c==='PSIF'?'PSIF':c==='NCI'?'NCI':c==='Relato'?'Relatos':c==='Outros'?'Outros':'Acidentes';
+const grpDe=c=>c==='PSIF'?'PSIF':c==='NCI'?'NCI':c==='Relato'?'Relatos':c==='Outros'?'Outros':c==='Risco alto'?'Risco alto':'Acidentes';
 function evInfoMap(){
   const info=new Map((store.info?store.info.data:[]).map(r=>[r.ev,r]));
   const m=new Map();
@@ -1272,7 +1272,7 @@ function caCalc(a,today,tipo){
   }
   return{...a,fechada,fim,atraso,stx:(!fechada&&atraso>0)?'Atrasado':a.status,atrTipo:atraso?(fechada?'fechada':'aberta'):''};
 }
-const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,Outros:7,Relato:8};
+const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,'Risco alto':7,Outros:8,Relato:9};
 function caModel(){
   const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
   const EI=store.events?evInfoMap():new Map(),byAct=new Map();
@@ -1284,11 +1284,16 @@ function caModel(){
   for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente';
     let cs=byAct.get(a.id);
     if(!cs&&a.oEV){const c=codTitulo(a.oEV)||byTit.get(norm(a.oEV));cs=[c||'Relato']}
-    a.area=(store.areas?.data||{})[respNome(a.resp)]||'Sem área';a.cat=cs?cs.sort((x,y)=>CAT_PRI[x]-CAT_PRI[y])[0]:'Outros';a.grp=grpDe(a.cat)}
+    a.area=(store.areas?.data||{})[respNome(a.resp)]||'Sem área';const cset=new Set(cs||[]);
+    if(a.origs.some(o=>o[0]==='Risco alto'))cset.add('Risco alto');
+    if(cset.size>1)cset.delete('Outros');if(!cset.size)cset.add('Outros');
+    a.cats=[...cset].sort((x,y)=>CAT_PRI[x]-CAT_PRI[y]);a.cat=a.cats[0];a.grps=[...new Set(a.cats.map(grpDe))];a.grp=a.grps[0];
+    const evC=a.cats.find(c=>c!=='Risco alto')||'Outros';
+    a.origDet=a.origs.map(o=>(o[0]==='Evento'?evC:o[0])+': '+(o[1]||'–'))}
   return acts;
 }
 function caOk(a,f,skip){
-  if(skip!=='cx'&&f.cx.length&&!f.cx.includes(a.grp))return false;
+  if(skip!=='cx'&&f.cx.length&&!a.grps.some(g=>f.cx.includes(g)))return false;
   if(skip!=='orig'&&f.orig.length&&!f.orig.some(v=>v==='Independente'?a.origs.length===0:a.origs.some(o=>o[0]===v)))return false;
   if(skip!=='st'&&f.st.length&&!f.st.includes(a.stx))return false;
   if(skip!=='area'&&f.area.length&&!f.area.includes(a.area))return false;
@@ -1303,14 +1308,14 @@ function caOk(a,f,skip){
 const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
 const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' last':''}"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
 function caDetail(a){
-  const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
+  const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)}</span>`:'';
   const top=(a.fim!=null?`<b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:'')+rev.replace(/^ · /,a.fim!=null?' · ':'');
   const og=a.origs.map(o=>`<div><b>${esc(o[0]==='Evento'?a.cat:o[0])}:</b> ${esc(o[1]||'–')}</div>`).join('')||'<div><b>Origem:</b> Independente</div>';
   return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${og}</div>`+(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
   <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
 }
-const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
-const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
+const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Risco alto','Outros'];
+const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)','Risco alto':'var(--ch-open)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
 const caSt=['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'];
 const CA_LIT={Atrasado:'#ED1C24','Em andamento':'#00A799','Não iniciado':'#FF6C00',Completo:'#003B4A',Abandonado:'#636466'};
 function caColInner(rowsD,X){
@@ -1418,7 +1423,7 @@ function renderCA(){
   const ostr=['Plano global','Evento','Risco alto','Independente'];
   box.innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">${semSubs}
   <div class="filters">
-   ${sel('Categoria','cx',cnt('cx',a=>[a.grp]),['PSIF','Acidentes','Relatos','NCI','Outros'])}
+   ${sel('Categoria','cx',cnt('cx',a=>a.grps),['PSIF','Acidentes','Relatos','NCI','Risco alto','Outros'])}
    ${sel('Origem','orig',cnt('orig',a=>a.origs.length?a.origs.map(o=>o[0]):['Independente']),ostr)}
    ${sel('Status','st',cnt('st',a=>[a.stx]),['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'])}
    ${sel('Área','area',cnt('area',a=>[a.area]))}
@@ -1434,7 +1439,7 @@ function renderCA(){
   <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
   <div class="tabs" role="tablist">${[['lista','Ações'],['graf','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" type="button" data-catab="${k}" aria-selected="${ca.tab===k}">${l}</button>`).join('')}</div>
   ${ca.tab==='graf'?caChartsHTML(rows):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('resp','Responsável')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
-  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td><span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}">${esc(a.cat)}</span></td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="8">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="8" class="small">Nenhuma ação com esses filtros.</td></tr>'}
+  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td>${a.origs.length>1?`<span class="pill p-idle" title="${esc(a.origDet.join('\n'))}">${a.origs.length} origens</span>`:`<span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}"${a.origDet.length?` title="${esc(a.origDet.join('\n'))}"`:''}>${esc(a.cat)}</span>`}</td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="8">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="8" class="small">Nenhuma ação com esses filtros.</td></tr>'}
   </tbody></table></div>
   ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}`}</div>`;
   box.querySelectorAll('#caPng input[data-pk]').forEach(i=>i.onchange=()=>{i.checked?ca.png.add(i.dataset.pk):ca.png.delete(i.dataset.pk)});
