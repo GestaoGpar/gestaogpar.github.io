@@ -187,7 +187,12 @@ td.t{min-width:260px;max-width:420px;overflow-wrap:anywhere}
 td.num{white-space:nowrap}
 tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}
 tr.sub td{background:var(--bg);padding:10px 14px}
-tr.subr td{background:var(--bg);font-size:13px}
+tr.subr td{background:color-mix(in srgb,var(--laranja) 9%,var(--surface));font-size:13px}
+tr.subr td:first-child{box-shadow:inset 5px 0 0 var(--laranja)}
+tr.subr.last td{border-bottom:3px solid var(--laranja)}
+tr.ev[aria-expanded=true] td{background:color-mix(in srgb,var(--azul) 10%,var(--surface));font-weight:600}
+tr.ev[aria-expanded=true] td:first-child{box-shadow:inset 5px 0 0 var(--azul)}
+tr.sub td:first-child{box-shadow:inset 5px 0 0 var(--azul)}
 tr.subr td.t{padding-left:28px}
 .msel{position:relative;display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
 .msel-b{font:inherit;font-size:13.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:190px;max-width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;text-align:left}
@@ -322,6 +327,16 @@ body.locked .view{display:none!important}
   </div>
 </div>
 
+<div class="modal" id="arModal" hidden role="dialog" aria-modal="true" aria-labelledby="arT">
+  <div class="mbox wide">
+    <h2 id="arT">Atribuir área aos responsáveis</h2>
+    <div class="small">Escreva a área (setor) de cada responsável. A escolha fica gravada e vale para todas as ações dele. Deixe em branco para "Sem área".</div>
+    <div class="mgrid nmgrid" id="arGrid"></div>
+    <datalist id="arList"></datalist>
+    <div id="arMsg" class="msg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" id="arCancel">Cancelar</button><button class="btn" type="button" id="arSave">Salvar áreas</button></div>
+  </div>
+</div>
 <div class="modal" id="nomesModal" hidden role="dialog" aria-modal="true" aria-labelledby="nomesT">
   <div class="mbox wide">
     <h2 id="nomesT">Vincular nomes do "Relatado por"</h2>
@@ -594,7 +609,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -1182,7 +1197,7 @@ async function handleFiles(files){
 }
 $('#pick').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
@@ -1207,6 +1222,19 @@ function openNomes(){
   $('#nmMsg').hidden=true;$('#nmQ').value='';$('#nomesModal').hidden=false;
 }
 $('#nomesBtn').onclick=()=>{ if(M.mode==='repo'&&!M.token){M.after=openNomes;openLogin()}else openNomes() };
+$('#arCancel').onclick=()=>{$('#arModal').hidden=true};
+$('#arModal').addEventListener('click',e=>{if(e.target.id==='arModal')$('#arModal').hidden=true});
+$('#arSave').onclick=async()=>{
+  const msg=$('#arMsg'),btn=$('#arSave'),map={};
+  document.querySelectorAll('#arGrid input[data-r]').forEach(i=>{const v=i.value.trim();if(v)map[i.dataset.r]=v});
+  btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
+  store.areas={name:'areas',loadedAt:Date.now(),v:1,data:map};
+  let ok=true;
+  if(M.mode==='repo'){const r=await publishKind('areas');if(!r.ok){ok=false;msg.className='msg err';msg.textContent=r.msg}}
+  else await dbSet('areas',store.areas);
+  btn.disabled=false;
+  if(ok){$('#arModal').hidden=true;renderCA()}
+};
 $('#nmCancel').onclick=()=>{$('#nomesModal').hidden=true};
 $('#nomesModal').addEventListener('click',e=>{if(e.target.id==='nomesModal')$('#nomesModal').hidden=true});
 $('#nmQ').oninput=e=>{const q=norm(e.target.value);document.querySelectorAll('#nmGrid .nmrow').forEach(el=>{el.style.display=!q||el.dataset.q.includes(q)?'':'none'})};
@@ -1255,7 +1283,7 @@ function caModel(){
   for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente';
     let cs=byAct.get(a.id);
     if(!cs&&a.oEV){const c=codTitulo(a.oEV)||byTit.get(norm(a.oEV));cs=[c||'Relato']}
-    a.cat=cs?cs.sort((x,y)=>CAT_PRI[x]-CAT_PRI[y])[0]:'Outros';a.grp=grpDe(a.cat)}
+    a.area=(store.areas?.data||{})[respNome(a.resp)]||'Sem área';a.cat=cs?cs.sort((x,y)=>CAT_PRI[x]-CAT_PRI[y])[0]:'Outros';a.grp=grpDe(a.cat)}
   return acts;
 }
 function caOk(a,f,skip){
@@ -1271,78 +1299,39 @@ function caOk(a,f,skip){
   return true;
 }
 const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
-const caSubRows=a=>a.subs.map(x=>`<tr class="subr"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
+const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' last':''}"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
 function caDetail(a){
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
-  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
+  const top=(a.fim!=null?`<b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:'')+rev.replace(/^ · /,a.fim!=null?' · ':'');
+  return(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
   <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
 }
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
 const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
 const caSt=['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'];
-function caMetrics(rows,today){
-  const ab=rows.filter(a=>!a.fechada),at=rows.filter(a=>a.stx==='Atrasado');
-  const cl=rows.filter(a=>a.status==='Completo'&&a.prazo!=null&&a.fim!=null);
-  const noPrazo=cl.filter(a=>a.fim<=a.prazo).length;
-  const mAt=at.length?Math.round(at.reduce((t,a)=>t+a.atraso,0)/at.length):null;
-  const B=[['Atrasadas há mais de 90 d',a=>a.atraso>90,'var(--ch-bad)'],['Atrasadas há 31 a 90 d',a=>a.atraso>30&&a.atraso<=90,'#f26a6f'],['Atrasadas há 1 a 30 d',a=>a.atraso>=1&&a.atraso<=30,'#f6a3a6'],
-    ['Vencem em até 30 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today<=30*864e5,'var(--ch-open)'],['Vencem em 31 a 90 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today>30*864e5&&a.prazo-today<=90*864e5,'var(--ch-yel)'],
-    ['Vencem em mais de 90 d',a=>a.atraso<=0&&a.prazo!=null&&a.prazo-today>90*864e5,'var(--ch-ok)'],['Sem vencimento',a=>a.prazo==null,'var(--ch-gray)']];
-  const bk=B.map(([l,f,c])=>({l,c,n:ab.filter(f).length}));
-  return{ab,at,cl,noPrazo,mAt,bk};
-}
-function caMonthChart(rows,today){
-  const key=t=>{const d=new Date(t);return d.getUTCFullYear()*12+d.getUTCMonth()};
-  const now=key(today),start=now-11,O={},C={};
-  for(const a of rows){
-    if(a.inicio!=null){const k=key(a.inicio);if(k>=start&&k<=now)O[k]=(O[k]||0)+1}
-    if(a.status==='Completo'&&a.fim!=null){const k=key(a.fim);if(k>=start&&k<=now)C[k]=(C[k]||0)+1}
-  }
-  const ks=Array.from({length:12},(_,i)=>start+i),mx=Math.max(1,...ks.map(k=>Math.max(O[k]||0,C[k]||0)));
-  const W=720,H=250,l=10,r=10,top=24,bot=34,pw=(W-l-r)/12,ph=H-top-bot,bw=Math.min(22,pw/2-3);
-  let out='';
-  ks.forEach((k,i)=>{
-    const x0=l+i*pw+pw/2,yy=Math.floor(k/12),mm=k%12;
-    for(const [v,dx,c,nm] of [[O[k]||0,-bw-1,'var(--ch-open)','Abertas'],[C[k]||0,1,'var(--ch-ok)','Concluídas']]){
-      const h=v/mx*ph;
-      out+=`<rect x="${x0+dx}" y="${H-bot-h}" width="${bw}" height="${Math.max(h,v?1:0)}" style="fill:${c}"><title>${MESES[mm]}/${yy}: ${v} ${nm.toLowerCase()}</title></rect>`;
-      if(v)out+=`<text x="${x0+dx+bw/2}" y="${H-bot-h-4}" text-anchor="middle" class="ax">${v}</text>`;
-    }
-    out+=`<text x="${x0}" y="${H-bot+15}" text-anchor="middle" class="ax">${MESES[mm]}</text>`;
-    if(mm===0||i===0)out+=`<text x="${x0}" y="${H-bot+28}" text-anchor="middle" class="ax mes">${yy}</text>`;
-  });
-  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Ações abertas e concluídas por mês"><line x1="${l}" x2="${W-r}" y1="${H-bot}" y2="${H-bot}" class="axl"/>${out}</svg>
-  <div class="lg"><span><span class="dot" style="background:var(--ch-open)"></span>Abertas no mês (data de início)</span><span><span class="dot" style="background:var(--ch-ok)"></span>Concluídas no mês</span></div>`;
-}
 function caChartsHTML(rows){
-  const today=todayUTC(),M=caMetrics(rows,today),f=ca.f;
   if(!rows.length)return'<div class="empty">Nenhuma ação com esses filtros.</div>';
-  const tot=rows.length,pct=M.cl.length?Math.round(M.noPrazo/M.cl.length*100):null;
-  const by=(kf,series,sf)=>{const o={};for(const a of rows){const k=kf(a);const e=(o[k]??={total:0,segs:{}});e.total++;const sg=sf(a);e.segs[sg]=(e.segs[sg]||0)+1}return o};
-  const catO=by(a=>a.cat,0,a=>a.stx),catRows=CAT_ORDER.filter(c=>catO[c]).map(c=>({key:c,label:c,total:catO[c].total,segs:catO[c].segs}));
-  const rO=by(a=>respNome(a.resp)||'(sem responsável)',0,a=>a.stx),respRows=Object.entries(rO).map(([k,v])=>({key:k,label:k,total:v.total,segs:v.segs})).sort((a,b)=>b.total-a.total);
-  const stItems=caSt.map(l=>({label:l,n:rows.filter(a=>a.stx===l).length})).filter(x=>x.n);
-  const gItems=['PSIF','Acidentes','Relatos','NCI','Outros'].map(l=>({label:l,n:rows.filter(a=>a.grp===l).length})).filter(x=>x.n);
-  const bkColors={};M.bk.forEach(b=>bkColors[b.l]=b.c);
-  const bkRows=M.bk.filter(b=>b.n).map(b=>({key:b.l,label:b.l,total:b.n,segs:{[b.l]:b.n}}));
-  const hbNoClick=h=>h.replace(/data-pick="[^"]*"/g,'');
-  return`<div class="gx"><div class="kpis">
-   <div class="kpi"><div class="v">${tot}</div><div class="l">ações no filtro</div></div>
-   <div class="kpi"><div class="v">${M.ab.length}</div><div class="l">abertas (${pc(M.ab.length,tot)}%)</div></div>
-   <div class="kpi ${M.at.length?'bad':'ok'}"><div class="v">${M.at.length}</div><div class="l">atrasadas${M.mAt!=null?` (atraso médio de ${M.mAt} d)`:''}</div></div>
-   <div class="kpi"><div class="v">${pct==null?'–':pct+'%'}</div><div class="l">das concluídas foram no prazo (${M.noPrazo} de ${M.cl.length})</div></div></div>
+  const stSeg=a=>a.stx;
+  const by=kf=>{const o={};for(const a of rows)for(const k of kf(a)){const e=(o[k]??={total:0,segs:{}});e.total++;e.segs[a.stx]=(e.segs[a.stx]||0)+1}return Object.entries(o).map(([k,v])=>({key:k,label:k,total:v.total,segs:v.segs})).sort((a,b)=>b.total-a.total)};
+  const areaRows=by(a=>[a.area]),respRows=by(a=>[respNome(a.resp)||'(sem responsável)']),origRows=by(a=>a.origs.length?[...new Set(a.origs.map(o=>o[0]))]:['Independente']);
+  const andam=rows.filter(a=>!a.fechada).length,conc=rows.filter(a=>a.status==='Completo').length;
+  const noClick=h=>h.replace(/data-pick="[^"]*"/g,'');
+  const leg=noClick(legendHTML(caSt,ST_COLOR,'st',''));
+  return`<div class="gx"><div class="small">${rows.length} ações no filtro. Os gráficos acompanham os filtros acima.</div>
   <div class="gx-grid">
-   <section class="gx-card"><h3>Ações por categoria e status</h3><div class="gx-body">${hbarHTML(catRows,caSt,ST_COLOR,'cat',f.cx.length===1?'':'','ações')}${legendHTML(caSt,ST_COLOR,'st',f.st.length===1?f.st[0]:'')}</div></section>
-   <section class="gx-card"><h3>Abertas e concluídas por mês</h3><div class="gx-body">${caMonthChart(rows,today)}</div></section>
+   <section class="gx-card"><h3>Ações x setor</h3><div class="gx-body">${noClick(hbarHTML(areaRows,caSt,ST_COLOR,'area','','ações'))}${leg}${areaRows.length===1&&areaRows[0].key==='Sem área'?'<div class="small">Use "Atribuir área" para separar por setor.</div>':''}</div></section>
+   <section class="gx-card"><h3>Ações x responsável</h3><div class="gx-body">${noClick(hbarHTML(respRows,caSt,ST_COLOR,'resp','','ações'))}${leg}</div></section>
   </div>
   <div class="gx-grid">
-   <section class="gx-card"><h3>Ações abertas por prazo</h3><div class="gx-body">${bkRows.length?hbNoClick(hbarHTML(bkRows,M.bk.map(b=>b.l),bkColors,'x','','ações')):'<div class="empty">Nenhuma ação aberta.</div>'}</div></section>
-   <section class="gx-card"><h3>Responsável</h3><div class="gx-body">${hbarHTML(respRows,caSt,ST_COLOR,'resp',f.resp.length===1?f.resp[0]:'','ações')}</div></section>
-  </div>
-  <div class="gx-grid">
-   <section class="gx-card"><h3>Status</h3><div class="gx-body">${donutHTML(stItems,'st',f.st.length===1?f.st[0]:'',l=>ST_COLOR[l])}</div></section>
-   <section class="gx-card"><h3>Categoria</h3><div class="gx-body">${donutHTML(gItems,'grp',f.cx.length===1?f.cx[0]:'',l=>GRP_COLOR[l])}</div></section>
+   <section class="gx-card"><h3>Ações x origem</h3><div class="gx-body">${noClick(hbarHTML(origRows,caSt,ST_COLOR,'orig','','ações'))}${leg}<div class="small">Uma ação com duas origens conta nas duas.</div></div></section>
+   <section class="gx-card"><h3>Em andamento x concluídas</h3><div class="gx-body">${noClick(donutHTML([{label:'Em andamento',n:andam},{label:'Concluídas',n:conc}].filter(x=>x.n),'x','',l=>l==='Concluídas'?'var(--ch-done)':'var(--ch-ok)'))}<div class="small">Em andamento são as ações abertas: em andamento, não iniciadas e atrasadas. Abandonadas ficam de fora.</div></div></section>
   </div></div>`;
+}
+function openAreas(){
+  const A=store.areas?.data||{},rs=[...new Set((store.actions?.data||[]).map(a=>respNome(a.resp)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+  $('#arList').innerHTML=[...new Set(Object.values(A))].sort().map(v=>`<option value="${esc(v)}">`).join('');
+  $('#arGrid').innerHTML=rs.map(r=>`<label class="nmrow"><span>${esc(r)}</span><input list="arList" data-r="${esc(r)}" value="${esc(A[r]||'')}" placeholder="Área"></label>`).join('')||'<div class="small">Envie a planilha de ações primeiro.</div>';
+  $('#arMsg').hidden=true;$('#arModal').hidden=false;
 }
 function renderCA(){
   const t=$('#tileCA'),box=$('#caBody');if(!t||!box)return;
@@ -1377,6 +1366,7 @@ function renderCA(){
    <label>Vencimento de<input type="date" data-c="vDe" value="${esc(f.vDe)}" max="${esc(f.vAte)}"></label>
    <label>Vencimento até<input type="date" data-c="vAte" value="${esc(f.vAte)}" min="${esc(f.vDe)}"></label>
    <label>Buscar<input type="search" data-c="q" value="${esc(f.q)}" placeholder="nome, ID, origem, responsável"></label>
+   <button class="btn ghost" type="button" id="caAreas">Atribuir área</button>
    <button class="btn ghost" type="button" id="caReset">Limpar filtros</button>
   </div>
   <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
@@ -1404,6 +1394,7 @@ function renderCA(){
   box.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const k=b.dataset.cs;ca.sort=ca.sort[0]===k?[k,-ca.sort[1]]:[k,k==='ab'||k==='at'?-1:1];renderCA()});
   box.querySelectorAll('tr[data-ca]').forEach(r=>{const tg=()=>{const k=r.dataset.ca;ca.open.has(k)?ca.open.delete(k):ca.open.add(k);renderCA()};r.onclick=tg;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}});
   if(!document._caOut){document._caOut=1;document.addEventListener('click',()=>{if(ca.sel){ca.sel='';if($('#caBody'))renderCA()}})}
+  $('#caAreas').onclick=()=>{if(M.mode==='repo'&&!M.token){M.after=openAreas;openLogin()}else openAreas()};
   $('#caReset').onclick=()=>{ca.f=CA0();ca.n=150;renderCA()};
   const mo=$('#caMore');if(mo)mo.onclick=()=>{ca.n+=150;renderCA()};
 }
@@ -1553,7 +1544,7 @@ window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas'},after:null};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -1698,7 +1689,7 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.actions=(await dbGet('actions'))||null;
+    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.areas=(await dbGet('areas'))||null;store.actions=(await dbGet('actions'))||null;
   }
   renderLock();build();render();renderSos();renderNomesInfo();renderCA();
 })();
