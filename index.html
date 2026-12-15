@@ -1271,10 +1271,10 @@ function caOk(a,f,skip){
   return true;
 }
 const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
-const caSubRows=a=>a.subs.map(x=>`<tr class="subr"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td><span class="small">Responsável:</span> ${esc(respNome(x.resp))}</td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
+const caSubRows=a=>a.subs.map(x=>`<tr class="subr"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
 function caDetail(a){
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
-  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Complexidade:</b> ${esc(a.cx||'–')} · <b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
+  return`<div class="small" style="margin-bottom:6px;color:var(--fg)"><b>Responsável:</b> ${esc(respNome(a.resp))}${a.fim!=null?` · <b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:''}${rev}</div>
   <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
 }
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
@@ -1360,7 +1360,7 @@ function renderCA(){
     return`<div class="msel" data-k="${key}"><span class="mlab">${label}</span><button type="button" class="msel-b" aria-expanded="${ca.sel===key}"><span>${esc(txt)}</span><i></i></button><div class="msel-p"${ca.sel===key?'':' hidden'}>${ks.map(v=>`<label class="mopt"><input type="checkbox" value="${esc(v)}"${f[key].includes(v)?' checked':''}><span>${esc(v)}</span><em>${map.get(v)||0}</em></label>`).join('')}<button type="button" class="btn ghost mclr">Limpar seleção</button></div></div>`;
   };
   const rows=all.filter(a=>caOk(a,f));
-  const [sk,sd]=ca.sort,gv={ab:a=>a.inicio,tipo:a=>CAT_PRI[a.cat],nome:a=>a.nome,orig:a=>a.origTxt,st:a=>a.stx,ve:a=>a.prazo,at:a=>a.atraso};
+  const [sk,sd]=ca.sort,gv={ab:a=>a.inicio,tipo:a=>CAT_PRI[a.cat],nome:a=>a.nome,orig:a=>a.origTxt,st:a=>a.stx,resp:a=>respNome(a.resp),ve:a=>a.prazo,at:a=>a.atraso};
   rows.sort((x,y)=>{const a=gv[sk](x),b=gv[sk](y);if(a==null&&b==null)return 0;if(a==null)return 1;if(b==null)return -1;return (typeof a==='string'?a.localeCompare(b,'pt'):a-b)*sd});
   const view=rows.slice(0,ca.n);
   const th2=(k,l)=>`<th><button data-cs="${k}" title="Ordenar">${l}${sk===k?(sd>0?' ▲':' ▼'):''}</button></th>`;
@@ -1381,8 +1381,8 @@ function renderCA(){
   </div>
   <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
   <div class="tabs" role="tablist">${[['lista','Ações'],['graf','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" type="button" data-catab="${k}" aria-selected="${ca.tab===k}">${l}</button>`).join('')}</div>
-  ${ca.tab==='graf'?caChartsHTML(rows):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
-  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td><span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}">${esc(a.cat)}</span></td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="7">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="7" class="small">Nenhuma ação com esses filtros.</td></tr>'}
+  ${ca.tab==='graf'?caChartsHTML(rows):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('resp','Responsável')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
+  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td><span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}">${esc(a.cat)}</span></td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="8">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="8" class="small">Nenhuma ação com esses filtros.</td></tr>'}
   </tbody></table></div>
   ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}`}</div>`;
   box.querySelectorAll('[data-catab]').forEach(b=>b.onclick=()=>{ca.tab=b.dataset.catab;renderCA()});
