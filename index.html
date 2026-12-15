@@ -1258,7 +1258,7 @@ $('#nmSave').onclick=async()=>{
 };
 
 /* ---------- Controle de ações ---------- */
-const CA0=()=>({cx:[],orig:[],st:[],resp:[],aDe:'',aAte:'',vDe:'',vAte:'',q:''});
+const CA0=()=>({cx:[],orig:[],st:[],resp:[],area:[],aDe:'',aAte:'',vDe:'',vAte:'',q:''});
 const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set(),sel:'',tab:'lista'};
 const respNome=r=>String(r||'').replace(/\s+-\s+.*$/,'').trim();
 const caOrigens=a=>{const o=[];if(a.oPG)o.push(['Plano global',a.oPG]);if(a.oEV)o.push(['Evento',a.oEV]);if(a.oRS)o.push(['Risco alto',a.oRS]);return o};
@@ -1291,6 +1291,7 @@ function caOk(a,f,skip){
   if(skip!=='cx'&&f.cx.length&&!f.cx.includes(a.grp))return false;
   if(skip!=='orig'&&f.orig.length&&!f.orig.some(v=>v==='Independente'?a.origs.length===0:a.origs.some(o=>o[0]===v)))return false;
   if(skip!=='st'&&f.st.length&&!f.st.includes(a.stx))return false;
+  if(skip!=='area'&&f.area.length&&!f.area.includes(a.area))return false;
   if(skip!=='resp'&&f.resp.length&&!f.resp.includes(respNome(a.resp)))return false;
   if(f.aDe&&!(a.inicio!=null&&a.inicio>=dUTC(f.aDe)))return false;
   if(f.aAte&&!(a.inicio!=null&&a.inicio<dUTC(f.aAte)+864e5))return false;
@@ -1304,7 +1305,8 @@ const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' las
 function caDetail(a){
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)} (não usado)</span>`:'';
   const top=(a.fim!=null?`<b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:'')+rev.replace(/^ · /,a.fim!=null?' · ':'');
-  return(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
+  const og=a.origs.map(o=>`<div><b>${esc(o[0]==='Evento'?a.cat:o[0])}:</b> ${esc(o[1]||'–')}</div>`).join('')||'<div><b>Origem:</b> Independente</div>';
+  return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${og}</div>`+(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
   <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
 }
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
@@ -1419,6 +1421,7 @@ function renderCA(){
    ${sel('Categoria','cx',cnt('cx',a=>[a.grp]),['PSIF','Acidentes','Relatos','NCI','Outros'])}
    ${sel('Origem','orig',cnt('orig',a=>a.origs.length?a.origs.map(o=>o[0]):['Independente']),ostr)}
    ${sel('Status','st',cnt('st',a=>[a.stx]),['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'])}
+   ${sel('Área','area',cnt('area',a=>[a.area]))}
    ${sel('Responsável','resp',cnt('resp',a=>[respNome(a.resp)]))}
    <label>Abertura de<input type="date" data-c="aDe" value="${esc(f.aDe)}" max="${esc(f.aAte)}"></label>
    <label>Abertura até<input type="date" data-c="aAte" value="${esc(f.aAte)}" min="${esc(f.aDe)}"></label>
