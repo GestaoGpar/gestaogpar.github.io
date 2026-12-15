@@ -187,6 +187,7 @@ td.t{min-width:260px;max-width:420px;overflow-wrap:anywhere}
 td.num{white-space:nowrap}
 tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}
 tr.sub td{background:var(--bg);padding:10px 14px}
+#caPng{flex:none;width:auto;align-self:flex-start}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
 tr.subr td{background:color-mix(in srgb,var(--laranja) 9%,var(--surface));font-size:13px}
 tr.subr td:first-child{box-shadow:inset 5px 0 0 var(--laranja)}
 tr.subr.last td{border-bottom:3px solid var(--laranja)}
@@ -1309,23 +1310,81 @@ function caDetail(a){
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Outros'];
 const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
 const caSt=['Atrasado','Em andamento','Não iniciado','Completo','Abandonado'];
+const CA_LIT={Atrasado:'#ED1C24','Em andamento':'#00A799','Não iniciado':'#FF6C00',Completo:'#003B4A',Abandonado:'#636466'};
+function caColInner(rowsD,X){
+  const n=rowsD.length,colW=44,gap=14,L=38,T=22,plotH=210,mx=Math.max(1,...rowsD.map(r=>r.total));
+  const lab=r=>r.label.length>24?r.label.slice(0,23)+'…':r.label;
+  const ml=Math.max(...rowsD.map(r=>lab(r).length)),bot=Math.min(130,Math.max(36,Math.round(ml*4.3)+12));
+  const W=L+n*(colW+gap)+16,H=T+plotH+bot+34;
+  const tx=X?'#1c2b33':'var(--fg)',mu=X?'#5b6b73':'var(--muted)',ln=X?'#d5dde0':'var(--line)';
+  const col=k=>X?CA_LIT[k]:ST_COLOR[k];
+  const fam=X?' font-family="Arial,Helvetica,sans-serif"':'';
+  let o=`<g${fam}>`;
+  for(const v of [0,.5,1]){const y=T+plotH-v*plotH;o+=`<line x1="${L-4}" x2="${W-10}" y1="${y}" y2="${y}" style="stroke:${ln}"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="10" style="fill:${mu}">${Math.round(v*mx)}</text>`}
+  rowsD.forEach((r,i)=>{
+    const x=L+8+i*(colW+gap);let y=T+plotH;
+    for(const k of caSt){const v=r.segs[k]||0;if(!v)continue;const h=v/mx*plotH;y-=h;
+      o+=`<rect x="${x}" y="${y}" width="${colW}" height="${h}" style="fill:${col(k)}"><title>${esc(r.label)} · ${k}: ${v}</title></rect>`;
+      if(h>15)o+=`<text x="${x+colW/2}" y="${y+h/2+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${v}</text>`}
+    o+=`<text x="${x+colW/2}" y="${y-5}" text-anchor="middle" font-size="12" font-weight="700" style="fill:${tx}">${r.total}</text>`;
+    const lx=x+colW/2,ly=T+plotH+14;
+    o+=`<text x="${lx}" y="${ly}" text-anchor="end" font-size="11" transform="rotate(-40 ${lx} ${ly})" style="fill:${tx}">${esc(lab(r))}</text>`;
+  });
+  let lx=L,ly=H-14;
+  for(const k of caSt){o+=`<rect x="${lx}" y="${ly-9}" width="11" height="11" rx="2" style="fill:${col(k)}"/><text x="${lx+16}" y="${ly}" font-size="11" style="fill:${tx}">${k}</text>`;lx+=16+k.length*6.4+16}
+  return{inner:o+'</g>',W:Math.max(W,lx),H};
+}
+function caPieInner(items,X){
+  const tot=items.reduce((t,x)=>t+x.n,0),tx=X?'#1c2b33':'var(--fg)',mu=X?'#5b6b73':'var(--muted)';
+  const fam=X?' font-family="Arial,Helvetica,sans-serif"':'';
+  const cx=110,cy=110,R=92,r0=54;let o=`<g${fam}>`,a0=-Math.PI/2;
+  const pt=(a,r)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];
+  for(const x of items){
+    const f=x.n/tot,a1=a0+(f>=1?2*Math.PI-1e-4:f*2*Math.PI),big=a1-a0>Math.PI?1:0;
+    const [p1,p2,p3,p4]=[pt(a0,R),pt(a1,R),pt(a1,r0),pt(a0,r0)];
+    o+=`<path d="M${p1} A${R} ${R} 0 ${big} 1 ${p2} L${p3} A${r0} ${r0} 0 ${big} 0 ${p4} Z" style="fill:${X?x.lit:x.color}"><title>${x.label}: ${x.n}</title></path>`;a0=a1}
+  o+=`<text x="${cx}" y="${cy+2}" text-anchor="middle" font-size="26" font-weight="800" style="fill:${tx}">${tot}</text><text x="${cx}" y="${cy+20}" text-anchor="middle" font-size="11" style="fill:${mu}">ações</text>`;
+  items.forEach((x,i)=>{const y=80+i*34;o+=`<rect x="240" y="${y-11}" width="13" height="13" rx="2" style="fill:${X?x.lit:x.color}"/><text x="262" y="${y}" font-size="14" style="fill:${tx}">${x.label}: <tspan font-weight="700">${x.n}</tspan> (${Math.round(x.n/tot*100)}%)</text>`});
+  return{inner:o+'</g>',W:520,H:220};
+}
+function caChartDefs(rows){
+  const by=kf=>{const o={};for(const a of rows)for(const k of kf(a)){const e=(o[k]??={total:0,segs:{}});e.total++;e.segs[a.stx]=(e.segs[a.stx]||0)+1}return Object.entries(o).map(([k,v])=>({label:k,total:v.total,segs:v.segs})).sort((a,b)=>b.total-a.total)};
+  const andam=rows.filter(a=>!a.fechada).length,conc=rows.filter(a=>a.status==='Completo').length;
+  const pie=[{label:'Em andamento',n:andam,color:'var(--ch-ok)',lit:'#00A799'},{label:'Concluídas',n:conc,color:'var(--ch-done)',lit:'#003B4A'}].filter(x=>x.n);
+  return[
+    {k:'setor',t:'Ações x setor',wide:false,note:'',build:X=>caColInner(by(a=>[a.area]),X)},
+    {k:'resp',t:'Ações x responsável',wide:true,note:'',build:X=>caColInner(by(a=>[respNome(a.resp)||'(sem responsável)']),X)},
+    {k:'orig',t:'Ações x origem',wide:false,note:'Uma ação com duas origens conta nas duas.',build:X=>caColInner(by(a=>a.origs.length?[...new Set(a.origs.map(o=>o[0]))]:['Independente']),X)},
+    {k:'pizza',t:'Em andamento x concluídas',wide:false,note:'Em andamento são as ações abertas (em andamento, não iniciadas e atrasadas). Abandonadas ficam de fora.',build:X=>pie.length?caPieInner(pie,X):{inner:'',W:520,H:40}}
+  ];
+}
 function caChartsHTML(rows){
   if(!rows.length)return'<div class="empty">Nenhuma ação com esses filtros.</div>';
-  const stSeg=a=>a.stx;
-  const by=kf=>{const o={};for(const a of rows)for(const k of kf(a)){const e=(o[k]??={total:0,segs:{}});e.total++;e.segs[a.stx]=(e.segs[a.stx]||0)+1}return Object.entries(o).map(([k,v])=>({key:k,label:k,total:v.total,segs:v.segs})).sort((a,b)=>b.total-a.total)};
-  const areaRows=by(a=>[a.area]),respRows=by(a=>[respNome(a.resp)||'(sem responsável)']),origRows=by(a=>a.origs.length?[...new Set(a.origs.map(o=>o[0]))]:['Independente']);
-  const andam=rows.filter(a=>!a.fechada).length,conc=rows.filter(a=>a.status==='Completo').length;
-  const noClick=h=>h.replace(/data-pick="[^"]*"/g,'');
-  const leg=noClick(legendHTML(caSt,ST_COLOR,'st',''));
-  return`<div class="gx"><div class="small">${rows.length} ações no filtro. Os gráficos acompanham os filtros acima.</div>
-  <div class="gx-grid">
-   <section class="gx-card"><h3>Ações x setor</h3><div class="gx-body">${noClick(hbarHTML(areaRows,caSt,ST_COLOR,'area','','ações'))}${leg}${areaRows.length===1&&areaRows[0].key==='Sem área'?'<div class="small">Use "Atribuir área" para separar por setor.</div>':''}</div></section>
-   <section class="gx-card"><h3>Ações x responsável</h3><div class="gx-body">${noClick(hbarHTML(respRows,caSt,ST_COLOR,'resp','','ações'))}${leg}</div></section>
-  </div>
-  <div class="gx-grid">
-   <section class="gx-card"><h3>Ações x origem</h3><div class="gx-body">${noClick(hbarHTML(origRows,caSt,ST_COLOR,'orig','','ações'))}${leg}<div class="small">Uma ação com duas origens conta nas duas.</div></div></section>
-   <section class="gx-card"><h3>Em andamento x concluídas</h3><div class="gx-body">${noClick(donutHTML([{label:'Em andamento',n:andam},{label:'Concluídas',n:conc}].filter(x=>x.n),'x','',l=>l==='Concluídas'?'var(--ch-done)':'var(--ch-ok)'))}<div class="small">Em andamento são as ações abertas: em andamento, não iniciadas e atrasadas. Abandonadas ficam de fora.</div></div></section>
-  </div></div>`;
+  ca.lastRows=rows;
+  const defs=caChartDefs(rows);
+  if(!ca.png)ca.png=new Set(defs.map(d=>d.k));
+  return`<div class="gx"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap"><div class="small">${rows.length} ações no filtro. Os gráficos acompanham os filtros acima.</div>
+  <details class="sos-flt" id="caPng"><summary>Baixar PNG</summary><div class="pop ca-png">${defs.map(d=>`<label class="mopt"><input type="checkbox" data-pk="${d.k}"${ca.png.has(d.k)?' checked':''}><span>${d.t}</span></label>`).join('')}<button class="btn" type="button" id="caPngGo">Baixar imagem</button><div class="small" id="caPngMsg"></div></div></details></div>
+  <div class="gx-grid">${defs.map(d=>{const c=d.build(false);return`<section class="gx-card"${d.wide?' style="grid-column:1/-1"':''}><h3>${d.t}</h3><div class="gx-body"><div class="scrollx"><svg viewBox="0 0 ${c.W} ${c.H}" width="${c.W}" height="${c.H}" role="img" aria-label="${d.t}" style="max-width:none">${c.inner}</svg></div>${d.note?`<div class="small">${d.note}</div>`:''}</div></section>`}).join('')}</div></div>`;
+}
+function caPngDownload(){
+  const msg=$('#caPngMsg'),defs=caChartDefs(ca.lastRows||[]).filter(d=>ca.png.has(d.k));
+  if(!defs.length){msg.textContent='Marque ao menos um gráfico.';return}
+  const P=24,G=44,blocks=defs.map(d=>({d,c:d.build(true)}));
+  const W=Math.max(...blocks.map(b=>b.c.W))+P*2;
+  let y=P,o='';
+  blocks.forEach((b,i)=>{
+    if(i>0){o+=`<line x1="${P}" x2="${W-P}" y1="${y-G/2}" y2="${y-G/2}" stroke="#003B4A" stroke-width="2" stroke-dasharray="6 5"/>`}
+    o+=`<text x="${P}" y="${y+16}" font-size="18" font-weight="700" fill="#003B4A" font-family="Arial,Helvetica,sans-serif">${b.d.t}</text><rect x="${P}" y="${y+24}" width="48" height="3" fill="#FF6C00"/><g transform="translate(${P},${y+36})">${b.c.inner}</g>`;
+    y+=36+b.c.H+G;
+  });
+  const H=y-G+P;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="100%" height="100%" fill="#ffffff"/>${o}</svg>`;
+  const img=new Image(),sc=Math.min(3,Math.max(1,12000/Math.max(W,H)));
+  img.onload=()=>{const c=document.createElement('canvas');c.width=Math.round(W*sc);c.height=Math.round(H*sc);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(bl=>{const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Controle de acoes - graficos.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);msg.textContent=''},'image/png')};
+  img.onerror=()=>{msg.textContent='Não foi possível gerar a imagem neste navegador.'};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 function openAreas(){
   const A=store.areas?.data||{},rs=[...new Set((store.actions?.data||[]).map(a=>respNome(a.resp)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
@@ -1375,6 +1434,8 @@ function renderCA(){
   ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td><span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}">${esc(a.cat)}</span></td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="8">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="8" class="small">Nenhuma ação com esses filtros.</td></tr>'}
   </tbody></table></div>
   ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}`}</div>`;
+  box.querySelectorAll('#caPng input[data-pk]').forEach(i=>i.onchange=()=>{i.checked?ca.png.add(i.dataset.pk):ca.png.delete(i.dataset.pk)});
+  const pg=$('#caPngGo');if(pg)pg.onclick=caPngDownload;
   box.querySelectorAll('[data-catab]').forEach(b=>b.onclick=()=>{ca.tab=b.dataset.catab;renderCA()});
   box.querySelectorAll('[data-pick]').forEach(el=>el.onclick=()=>{
     let k=el.dataset.pick,v=el.dataset.val;if(k==='cat'){v=grpDe(v);k='grp'}
