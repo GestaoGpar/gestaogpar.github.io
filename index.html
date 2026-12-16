@@ -281,6 +281,19 @@ body.locked .view{display:none!important}
 .up-sec h3{margin:0;font-size:17px;font-weight:800}
 .up-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .up-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#sobBody{display:flex;flex-direction:column;gap:18px}
+.sob-it{padding:0}
+.sob-it>summary{list-style:none;cursor:pointer;padding:12px 14px 12px 34px;display:flex;flex-direction:column;gap:8px;position:relative}
+.sob-it>summary::-webkit-details-marker{display:none}
+.sob-it>summary::before{content:"";position:absolute;left:14px;top:18px;width:7px;height:7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+.sob-it[open]>summary::before{transform:rotate(45deg)}
+.sob-it>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+.sob-body{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px;border-top:1px solid var(--line)}
+.sob-bs{gap:0}
+.sob-b{padding:0 14px}
+.sob-b:first-child{padding-left:0}
+.sob-b+.sob-b{border-left:1px solid var(--line)}
+@media(max-width:820px){.sob-b{padding:8px 0}.sob-b+.sob-b{border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -616,7 +629,7 @@ function parseActions(rows,hi){
 }
 function parseSos(rows,hi){
   const head=rows[hi].map(c=>norm(c));
-  const iL=head.indexOf('lider'),iD=head.findIndex(h=>h==='data e hora'),iA=head.findIndex(h=>h.startsWith('gerencia e area')),iI=head.indexOf('id'),iT=head.indexOf('titulo');
+  const iL=head.indexOf('lider'),iD0=head.findIndex(h=>h==='data e hora'),iAuto=head.findIndex(h=>h.startsWith('auto')&&h.includes('data')),iD=iAuto>=0?iAuto:iD0,iA=head.findIndex(h=>h.startsWith('gerencia e area')),iI=head.indexOf('id'),iT=head.indexOf('titulo');
   const st=p=>head.findIndex(h=>h.startsWith(p));
   const iAm=st('area e maquina'),iTu=head.indexOf('turno'),iAt=st('atividade'),iN=st('atos seguros'),iO=st('atos inseguros'),iW=st('de modo geral');
   const iCk=['como voce esta se sentindo','2. os procedimentos','3. o checklist','4. o(a) empregado','5. as luvas','6. as ferramentas','7. os equipamentos'].map(st);
@@ -624,7 +637,8 @@ function parseSos(rows,hi){
   const out=[];
   for(const r of rows.slice(hi+1)){
     const area=txt(r[iA]);if(!/GPAR/i.test(area))continue;
-    const lider=txt(r[iL]),data=pdate(r[iD]);if(!lider||data==null)continue;
+    let data=pdate(r[iD]);if(data==null&&iD0>=0)data=pdate(r[iD0]);
+    const lider=txt(r[iL]);if(!lider||data==null)continue;
     const o={id:txt(r[iI]),lider,data,titulo:txt(r[iT])};
     if(iN>=0||iO>=0||iW>=0){
       o.area=tx2(r[iAm]);o.turno=tx2(r[iTu]);o.ativ=tx2(r[iAt]);
@@ -1715,6 +1729,7 @@ function sobHL(text){
   let o='',i=0;for(const [a,b] of mg){o+=esc(t.slice(i,a))+'<mark>'+esc(t.slice(a,b))+'</mark>';i=b}
   return o+esc(t.slice(i));
 }
+const sobOpen=new Set();
 const sob={mes:null,lider:'',forca:'',sit:'pend',tema:'',q:'',n:50,dirty:false};
 const SOB_SIT={pend:'Pendente',rev:'Revisado',desc:'Descartado',acao:'Virou ação'};
 let sobCache={src:null,list:[]};
@@ -1742,7 +1757,7 @@ function renderSob(){
   const meses=[...new Set(comTexto.map(r=>mesKey(r.data)))].sort().reverse();
   if(sob.mes===null||(sob.mes&&!meses.includes(sob.mes)))sob.mes=sobMesDef(meses);
   const ok=(x,skip)=>(skip==='mes'||!sob.mes||mesKey(x.r.data)===sob.mes)&&(!sob.lider||x.r.lider===sob.lider)&&(!sob.forca||x.t.forca===sob.forca)&&(skip==='sit'||!sob.sit||(sob.sit==='todas'?true:sobSit(x.r.id)===sob.sit))&&(skip==='tema'||!sob.tema||x.t.temas.includes(sob.tema))&&(!sob.q||norm([x.r.titulo,x.r.lider,x.r.area,x.r.ativ,x.r.n,x.r.o,x.r.w].join(' ')).includes(norm(sob.q)));
-  const lista=all.filter(x=>ok(x)).sort((a,b)=>(b.t.forca==='Forte')-(a.t.forca==='Forte')||b.r.data-a.r.data);
+  const lista=all.filter(x=>ok(x)).sort((a,b)=>b.r.data-a.r.data);
   const doMes=comTexto.filter(r=>(!sob.mes||mesKey(r.data)===sob.mes)&&(!sob.lider||r.lider===sob.lider));
   const baseTema=all.filter(x=>ok(x,'tema'));
   const cT={};baseTema.forEach(x=>x.t.temas.forEach(t=>cT[t]=(cT[t]||0)+1));
@@ -1755,17 +1770,18 @@ function renderSob(){
   const itens=lista.slice(0,sob.n).map(x=>{
     const r=x.r,id=r.id,rv=rev[id]||{},st=rv.st||'pend';
     const ckNao=(r.ck||[]).map((v,i)=>norm(v)==='nao'?`<span class="pill p-bad">NÃO: ${esc(SOB_CK[i])}</span>`:'').join('');
-    const bl=[['Atos seguros observados (N)',r.n],['Atos inseguros observados (O)',r.o],['Experiência da abordagem (W)',r.w]].filter(([,v])=>v).map(([l,v])=>`<div class="sob-b"><span>${l}</span><p>${sobHL(v)}</p></div>`).join('');
+    const bl=[['Atos seguros observados (N)',r.n],['Atos inseguros observados (O)',r.o],['Experiência da abordagem (W)',r.w]].filter(([,v])=>v).map(([l,v])=>`<div class="sob-b"><span>${l}</span><p>${esc(v)}</p></div>`).join('');
     const ed=canEdit?`<div class="sob-ed"><label>Situação<select data-sbst="${esc(id)}">${Object.entries(SOB_SIT).map(([k,l])=>`<option value="${k}"${st===k?' selected':''}>${l}</option>`).join('')}</select></label><label class="grow">Minha análise<input type="text" data-sbnota="${esc(id)}" value="${esc(rv.nota||'')}" placeholder="Anote sua interpretação ou o número da ação"></label></div>`
       :(st!=='pend'||rv.nota?`<div class="sob-ed ro"><span class="pill ${st==='acao'?'p-ok':st==='desc'?'p-idle':'p-warn'}">${SOB_SIT[st]}</span>${rv.nota?`<span>${esc(rv.nota)}</span>`:''}</div>`:'');
-    return`<article class="sob-it ${st!=='pend'?'feito':''}">
+    return`<details class="sob-it ${st!=='pend'?'feito':''}" data-sbid="${esc(id)}"${sobOpen.has(id)?' open':''}><summary>
       <div class="sob-h"><b>${fdate(r.data)}</b><span>${esc(r.lider)}</span><span>${esc([r.area,r.turno].filter(Boolean).join(' · '))}</span><span class="pill ${x.t.forca==='Forte'?'p-bad':'p-warn'}">${x.t.forca}</span>${x.t.temas.map(t=>`<span class="pill p-idle">${esc(t)}</span>`).join('')}<span class="small mono">SOS ${esc(id)}</span></div>
       ${r.titulo||r.ativ?`<div class="sob-t">${esc(r.titulo)}${r.ativ&&norm(r.ativ)!==norm(r.titulo)?` <span>· ${esc(r.ativ)}</span>`:''}</div>`:''}
       <div class="sob-m"><b>Por que apareceu:</b> ${x.t.motivos.map(esc).join(' · ')}</div>
+      </summary><div class="sob-body">
       ${ckNao?`<div class="sob-ck">${ckNao}</div>`:''}
       <div class="sob-bs">${bl||'<div class="small">Sem texto nas observações; marcado só pelo checklist.</div>'}</div>
       ${ed}
-    </article>`}).join('');
+      </div></details>`}).join('');
   box.innerHTML=`<div class="filters">
     ${sel('sbMes','Mês',[['','Todos'],...meses.map(m=>[m,mesLabel(m)])],sob.mes)}
     ${sel('sbLider','Líder',[['','Todos'],...lideres.map(l=>[l,l])],sob.lider)}
@@ -1789,6 +1805,7 @@ function renderSob(){
   <div class="sob-list">${itens||'<div class="panel empty">Nenhuma observação com esses filtros.</div>'}</div>
   ${lista.length>sob.n?`<div><button class="btn ghost" type="button" id="sbMore">Mostrar mais (${lista.length-sob.n} restantes)</button></div>`:''}`;
   const rr=()=>renderSob();
+  box.querySelectorAll('details.sob-it').forEach(d=>d.addEventListener('toggle',()=>{d.open?sobOpen.add(d.dataset.sbid):sobOpen.delete(d.dataset.sbid)}));
   $('#sbMes').onchange=e=>{sob.mes=e.target.value;sob.n=50;rr()};
   $('#sbLider').onchange=e=>{sob.lider=e.target.value;sob.n=50;rr()};
   $('#sbForca').onchange=e=>{sob.forca=e.target.value;sob.n=50;rr()};
