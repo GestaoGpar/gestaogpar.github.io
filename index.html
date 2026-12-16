@@ -1702,15 +1702,15 @@ function sobTriar(r){
   for(const k of ['n','o','w']){const t=norm(r[k]);cl[k]=t==='none'?'':t}
   const motivos=[];let pts=0;
   (r.ck||[]).forEach((v,i)=>{if(norm(v)==='nao'){motivos.push('Checklist: '+SOB_CK[i]+' = NÃO');pts+=2}});
-  const rot={o:['Ato inseguro descrito (O)','Ato inseguro possível (O)'],n:['Oportunidade citada nos atos seguros (N)','Possível oportunidade nos atos seguros (N)'],w:['Melhoria ou problema na experiência (W)','Possível melhoria na experiência (W)']};
+  const rot={o:['Ato inseguro descrito','Ato inseguro possível'],n:['Oportunidade citada nos atos seguros','Possível oportunidade nos atos seguros'],w:['Melhoria ou problema na experiência','Possível melhoria na experiência']};
   for(const k of ['o','n','w']){
     const t=cl[k];if(!t)continue;
     if(k==='o'&&sobVazio(t))continue;
     const lim=t.replace(SOB_NEG,' ');
     if(SOB_FORTE.some(p=>p.test(lim))){motivos.push(rot[k][0]);pts+=2}
     else if(SOB_FRACO.some(p=>p.test(lim))){motivos.push(rot[k][1]);pts+=1}
-    else if(k==='o'&&lim.trim().length>3){motivos.push('Ato inseguro preenchido (conferir) (O)');pts+=1}
-    else if(k!=='o'&&sobPalavras(lim)>=8){motivos.push(k==='n'?'Texto com conteúdo nos atos seguros (conferir) (N)':'Texto com conteúdo na experiência (conferir) (W)');pts+=1}
+    else if(k==='o'&&lim.trim().length>3){motivos.push('Ato inseguro preenchido (conferir)');pts+=1}
+    else if(k!=='o'&&sobPalavras(lim)>=8){motivos.push(k==='n'?'Texto com conteúdo nos atos seguros (conferir)':'Texto com conteúdo na experiência (conferir)');pts+=1}
   }
   if(!pts)return null;
   const all=[cl.o,cl.n,cl.w].join(' ');
@@ -1796,8 +1796,6 @@ function renderSob(){
   <div class="small" id="sbMsg"${nDirty?'':' hidden'}>Há análises ainda não publicadas. Clique em "Publicar análises" para todos verem.</div>
   <div class="kpis">
     <div class="kpi"><div class="v">${doMes.length}</div><div class="l">SOS no período${sob.lider?' (líder filtrado)':''}</div></div>
-    <div class="kpi"><div class="v">${lista.length}</div><div class="l">candidatas à oportunidade${doMes.length?` (${Math.round(lista.length/doMes.length*100)}% dos SOS)`:''}</div></div>
-    <div class="kpi"><div class="v" style="color:var(--bad)">${nF}</div><div class="l">com indício forte</div></div>
     <div class="kpi"><div class="v">${lista.filter(x=>sobSit(x.r.id)==='pend').length}</div><div class="l">pendentes de análise</div></div>
   </div>
   <div class="sob-chips" role="group" aria-label="Filtrar por tema"><button type="button" class="chip${sob.tema?'':' on'}" data-sbt="">Todos os temas (${baseTema.length})</button>${Object.entries(cT).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button type="button" class="chip${sob.tema===t?' on':''}" data-sbt="${esc(t)}">${esc(t)} (${n})</button>`).join('')}</div>
