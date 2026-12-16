@@ -294,6 +294,8 @@ body.locked .view{display:none!important}
 .sob-b:first-child{padding-left:0}
 .sob-b+.sob-b{border-left:1px solid var(--line)}
 @media(max-width:820px){.sob-b{padding:8px 0}.sob-b+.sob-b{border-left:0;border-top:1px solid var(--line)}}
+#sobBody .kpis{grid-template-columns:repeat(auto-fit,minmax(200px,260px));justify-content:center}
+#sobBody .kpi{text-align:center}
 </style>
 </head>
 <body>
@@ -389,14 +391,7 @@ body.locked .view{display:none!important}
       <span class="go">Abrir painel →</span>
       <span class="bar-hover"></span>
     </a>
-    <a class="tile" href="#oportunidades-sos">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
-      <h3>Oportunidades de melhoria (SOS)</h3>
-      <p>Observações do SOS que indicam possíveis melhorias, separadas para análise técnica.</p>
-      <div class="stat" id="tileSob">Nenhum dado carregado ainda.</div>
-      <span class="go">Abrir painel →</span>
-      <span class="bar-hover"></span>
-    </a>
+    <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
   </div>
 </main>
@@ -430,13 +425,35 @@ body.locked .view{display:none!important}
 </main>
 
 <main id="viewSob" class="wrap view" hidden>
-  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Oportunidades de melhoria (SOS)</span></nav>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><a href="#edicao">Modo edição</a><span aria-hidden="true">›</span><span>Oportunidades de melhoria (SOS)</span></nav>
   <div class="top"><div><h2 class="page-title">Oportunidades de melhoria (SOS)</h2><div class="sub">Observações do SOS da GPAR que podem trazer melhorias, separadas automaticamente para a sua análise.</div></div></div>
   <div id="sobBody"></div>
 </main>
 
+<main id="viewEdit" class="wrap view" hidden>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Modo edição</span></nav>
+  <div class="top"><div><h2 class="page-title">Modo edição</h2><div class="sub">Área de quem atualiza e analisa os dados. Só aparece depois do login.</div></div><div class="up-who"><button class="btn ghost" type="button" id="edLogout">Sair do modo edição</button></div></div>
+  <div class="tiles">
+    <a class="tile" href="#atualizar">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+      <h3>Atualizar dados</h3>
+      <p>Envie os arquivos de relatos, ações e SOS que alimentam os painéis.</p>
+      <span class="go">Abrir →</span>
+      <span class="bar-hover"></span>
+    </a>
+    <a class="tile" href="#oportunidades-sos">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <h3>Oportunidades de melhoria (SOS)</h3>
+      <p>Observações do SOS que indicam possíveis melhorias, separadas para análise técnica.</p>
+      <div class="stat" id="tileSob">Nenhum dado carregado ainda.</div>
+      <span class="go">Abrir painel →</span>
+      <span class="bar-hover"></span>
+    </a>
+  </div>
+</main>
+
 <main id="viewUp" class="wrap view" hidden>
-  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Atualizar dados</span></nav>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><a href="#edicao">Modo edição</a><span aria-hidden="true">›</span><span>Atualizar dados</span></nav>
   <div class="top">
     <div><h2 class="page-title">Atualizar dados</h2><div class="sub">Envie os arquivos de cada assunto. O site reconhece o tipo pelo conteúdo (o nome do arquivo não importa) e substitui o anterior do mesmo tipo.</div></div>
     <div class="up-who"><span class="small" id="upWho"></span><button class="btn ghost" type="button" id="upLogout">Sair do modo edição</button></div>
@@ -1828,9 +1845,10 @@ function renderSob(){
   };
 }
 function route(){
-  let k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':location.hash==='#oportunidades-sos'?'sob':location.hash==='#atualizar'?'up':'home';
-  if(k==='up'){let sem=false;try{sem=M.mode==='repo'&&!M.token}catch(e){}if(sem){k='home';setTimeout(()=>{M.after=null;openLogin()},0)}}
-  $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';$('#viewSob').hidden=k!=='sob';$('#viewUp').hidden=k!=='up';
+  let k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':location.hash==='#oportunidades-sos'?'sob':location.hash==='#atualizar'?'up':location.hash==='#edicao'?'edit':'home';
+  if(k==='up'||k==='edit'||k==='sob'){let sem=false;try{sem=M.mode==='repo'&&!M.token}catch(e){}if(sem){k='home';setTimeout(()=>{M.after=null;openLogin()},0)}}
+  $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';$('#viewSob').hidden=k!=='sob';$('#viewUp').hidden=k!=='up';$('#viewEdit').hidden=k!=='edit';
+  {let on=false;try{on=M.mode==='repo'&&!!M.token}catch(e){}const t=$('#lockTag');if(t)t.hidden=!(on||['up','edit','sob'].includes(k))}
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
@@ -1926,11 +1944,11 @@ function apiErr(c){
   if(c===403||c===404)return'O token não tem permissão de escrita neste repositório, ou o repositório/branch do config.json está errado.';
   return'O GitHub recusou a publicação (código '+c+').';
 }
-const openUp=()=>{setStatus('');if(location.hash!=='#atualizar')location.hash='#atualizar';else route()};
+const openUp=()=>{setStatus('');if(location.hash!=='#edicao')location.hash='#edicao';else route()};
 const closeUp=()=>{location.hash='#home'};
 M.after=null;
 $('#lockBtn').onclick=()=>{ if(M.mode!=='repo'||M.token)openUp();else{M.after=null;openLogin()} };
-$('#upLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos()};
+$('#upLogout').onclick=$('#edLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos();renderSob()};
 $('#lgCancel').onclick=closeLogin;
 $('#loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')closeLogin()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#loginModal').hidden)closeLogin();else if(!$('#metaModal').hidden)$('#metaModal').hidden=true;}});
