@@ -299,7 +299,9 @@ body.locked .view{display:none!important}
 .sob-ac{align-items:flex-start}
 .sob-ac textarea{font:inherit;font-size:13.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;resize:vertical;max-width:100%}
 .sob-ac .loc{width:210px}
-.sob-ac>.btn{align-self:flex-end}
+.sob-ac{align-items:center}
+.sob-ac>.btn{align-self:center;margin-top:18px}
+.sob-err{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -1754,9 +1756,10 @@ const sobOpen=new Set();
 const sob={mes:null,lider:'',forca:'',sit:'pend',tema:'',q:'',n:50,dirty:false};
 const SOB_SIT={pend:'Pendente',desc:'Descartado',gerar:'Gerar ação',lanc:'Lançado'};
 let sobCache={src:null,list:[]};
+const SOB_DESDE='2026-12'; /* meses anteriores já foram avaliados fora do sistema */
 function sobList(){
   const s=store.sos;if(!s)return[];
-  if(sobCache.src!==s)sobCache={src:s,list:(s.data||[]).filter(r=>r.ck).map(r=>({r,t:sobTriar(r)})).filter(x=>x.t)};
+  if(sobCache.src!==s)sobCache={src:s,list:(s.data||[]).filter(r=>r.ck&&mesKey(r.data)>=SOB_DESDE).map(r=>({r,t:sobTriar(r)})).filter(x=>x.t)};
   return sobCache.list;
 }
 const sobSit=id=>{const v=(store.sosrev?.data||{})[id]?.st;return v==='acao'?'gerar':(v==='rev'||!v)?'pend':v};
@@ -1765,7 +1768,19 @@ function sobSet(id,patch){
   const cur=store.sosrev?.data||{},it={...(cur[id]||{}),...patch,em:Date.now()};
   if((it.st==='pend'||!it.st||it.st==='rev')&&!(it.acao||'').trim()&&!(it.resp||'').trim()&&!(it.local||'').trim()&&!(it.nota||'').trim()){const d={...cur};delete d[id];store.sosrev={name:'sosrev',loadedAt:Date.now(),v:1,data:d}}
   else store.sosrev={name:'sosrev',loadedAt:Date.now(),v:1,data:{...cur,[id]:it}};
-  if(M.mode==='repo')sob.dirty=true;else dbSet('sosrev',store.sosrev);
+  if(M.mode==='repo')sobAuto();else dbSet('sosrev',store.sosrev);
+}
+let sobSaving=false,sobAgain=false;
+function sobSt(t,err){sob.saveMsg=t;sob.saveErr=!!err;const e=$('#sbSaveSt');if(e){e.textContent=t;e.className='small'+(err?' sob-err':'')}}
+function sobAuto(){
+  clearTimeout(sobAuto.t);sobSt('Salvando…');
+  sobAuto.t=setTimeout(async()=>{
+    if(sobSaving){sobAgain=true;return}
+    sobSaving=true;
+    try{do{sobAgain=false;const r=await publishKind('sosrev');if(r.ok)sobSt('Salvo');else sobSt('Não foi possível salvar: '+r.msg+' (tentamos de novo na próxima alteração)',true)}while(sobAgain)}
+    catch(e){sobSt('Não foi possível salvar: '+(e.message||e),true)}
+    sobSaving=false;
+  },900);
 }
 function renderSob(){
   const box=$('#sobBody'),tile=$('#tileSob');if(!box||!tile)return;
@@ -1774,7 +1789,8 @@ function renderSob(){
   if(!data.length){tile.textContent='Nenhum dado carregado ainda.';box.innerHTML='<div class="panel empty">Ainda não há dados de SOS. '+(M.mode==='repo'?'Quem atualiza o painel entra pelo cadeado no canto superior direito.':'Use o cadeado no canto superior direito para enviar a planilha de SOS.')+'</div>';return}
   if(!has){tile.textContent='Envie de novo a planilha de SOS.';box.innerHTML='<div class="msg">A planilha de SOS publicada não tem os textos das observações. Envie de novo o arquivo de SOS (o "Banco de Dados", com as colunas de atos seguros, atos inseguros e experiência) pelo cadeado.</div>';return}
   const all=sobList(),rev=store.sosrev?.data||{};
-  const comTexto=data.filter(r=>r.ck);
+  const comTexto=data.filter(r=>r.ck&&mesKey(r.data)>=SOB_DESDE);
+  if(!comTexto.length){tile.textContent='Nenhum SOS a partir de dezembro de 2026.';box.innerHTML='<div class="panel empty">Ainda não há SOS a partir de dezembro de 2026. Os meses anteriores já foram avaliados fora do sistema.</div>';return}
   const meses=[...new Set(comTexto.map(r=>mesKey(r.data)))].sort().reverse();
   if(sob.mes===null||(sob.mes&&!meses.includes(sob.mes)))sob.mes=sobMesDef(meses);
   const ok=(x,skip)=>(skip==='mes'||!sob.mes||mesKey(x.r.data)===sob.mes)&&(!sob.lider||x.r.lider===sob.lider)&&(!sob.forca||x.t.forca===sob.forca)&&(skip==='sit'||!sob.sit||(sob.sit==='todas'?true:sobSit(x.r.id)===sob.sit))&&(skip==='tema'||!sob.tema||x.t.temas.includes(sob.tema))&&(!sob.q||norm([x.r.titulo,x.r.lider,x.r.area,x.r.ativ,x.r.n,x.r.o,x.r.w].join(' ')).includes(norm(sob.q)));
@@ -1787,14 +1803,13 @@ function renderSob(){
   tile.innerHTML=`<b>${pendMes}</b> oportunidades pendentes de análise<br><span style="opacity:.8">${candMes} candidatas em ${mesNome(mDef).toLowerCase()}. Triagem automática.</span>`;
   const nF=lista.filter(x=>x.t.forca==='Forte').length;
   const sel=(id,lab,opts,val)=>`<label>${lab}<select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(val)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
-  const nDirty=sob.dirty&&canEdit&&M.mode==='repo';
   const itens=lista.slice(0,sob.n).map(x=>{
     const r=x.r,id=r.id,rv=rev[id]||{},st=rv.st||'pend';
     const ckNao=(r.ck||[]).map((v,i)=>norm(v)==='nao'?`<span class="pill p-bad">NÃO: ${esc(SOB_CK[i])}</span>`:'').join('');
     const bl=[['Atos seguros observados (N)',r.n],['Atos inseguros observados (O)',r.o],['Experiência da abordagem (W)',r.w]].filter(([,v])=>v).map(([l,v])=>`<div class="sob-b"><span>${l}</span><p>${esc(v)}</p></div>`).join('');
     const ed=canEdit?`<div class="sob-ed"><label>Situação<select data-sbst="${esc(id)}">${Object.entries(SOB_SIT).map(([k,l])=>`<option value="${k}"${st===k?' selected':''}>${l}</option>`).join('')}</select></label></div>
       <div class="sob-ed sob-ac"><label class="grow">Ação<textarea rows="2" data-sbac="${esc(id)}" placeholder="Escreva a ação a ser gerada">${esc(rv.acao||'')}</textarea></label>
-      <label class="loc">Local (vem do SOS, pode corrigir)<input type="text" data-sblo="${esc(id)}" value="${esc(rv.local!=null?rv.local:(r.area||''))}"></label>
+      <label class="loc">Local<input type="text" data-sblo="${esc(id)}" value="${esc(rv.local!=null?rv.local:(r.area||''))}"></label>
       <label class="loc">Responsável<input type="text" data-sbre="${esc(id)}" value="${esc(rv.resp||'')}" placeholder="Nome do responsável"></label>
       <button class="btn" type="button" data-sbenv="${esc(id)}">${st==='gerar'||st==='lanc'?'Atualizar':'Enviar'}</button></div>`
       :(st!=='pend'||rv.acao?`<div class="sob-ed ro"><span class="pill ${st==='lanc'?'p-ok':st==='gerar'?'p-warn':'p-idle'}">${SOB_SIT[st]}</span>${rv.acao?`<span>${esc(rv.acao)}</span>`:''}</div>`:'');
@@ -1814,12 +1829,10 @@ function renderSob(){
     ${sel('sbSit','Situação',[['todas','Todas'],['pend','Pendentes'],['desc','Descartadas'],['gerar','Gerar ação'],['lanc','Lançadas']],sob.sit)}
     <label>Buscar<input type="search" id="sbQ" value="${esc(sob.q)}" placeholder="palavra, área, máquina"></label>
     <button class="btn ghost" type="button" id="sbClr">Limpar filtros</button>
-    <button class="btn ghost" type="button" id="sbXls">Baixar Excel</button>
     <button class="btn ghost" type="button" id="sbAc">Baixar ações (Enablon)</button>
-    ${canEdit&&M.mode==='repo'?`<button class="btn" type="button" id="sbSave"${nDirty?'':' disabled'}>Publicar análises</button>`:''}
+    ${M.mode==='repo'?`<span class="small${sob.saveErr?' sob-err':''}" id="sbSaveSt">${esc(sob.saveMsg||'')}</span>`:''}
     ${M.mode==='repo'&&!M.token?'<button class="btn ghost" type="button" id="sbLogin">Entrar para registrar análises</button>':''}
   </div>
-  <div class="small" id="sbMsg"${nDirty?'':' hidden'}>Há análises ainda não publicadas. Clique em "Publicar análises" para todos verem.</div>
   <div class="kpis">
     <div class="kpi"><div class="v">${doMes.length}</div><div class="l">SOS no período${sob.lider?' (líder filtrado)':''}</div></div>
     <div class="kpi"><div class="v">${lista.filter(x=>sobSit(x.r.id)==='pend').length}</div><div class="l">pendentes de análise</div></div>
@@ -1839,29 +1852,17 @@ function renderSob(){
   box.querySelectorAll('[data-sbt]').forEach(b=>b.onclick=()=>{sob.tema=b.dataset.sbt;sob.n=50;rr()});
   const mo=$('#sbMore');if(mo)mo.onclick=()=>{sob.n+=50;rr()};
   box.querySelectorAll('[data-sbst]').forEach(s=>s.onchange=()=>{sobSet(s.dataset.sbst,{st:s.value});rr()});
-  const dUI=()=>{const b=$('#sbSave'),m=$('#sbMsg');if(b)b.disabled=false;if(m)m.hidden=false};
   const campo=(id,k)=>box.querySelector(`[data-${k}="${CSS.escape(id)}"]`);
   const rascunho=(id,sel)=>{const a=campo(id,'sbac'),l=campo(id,'sblo'),p=campo(id,'sbre');const x=all.find(y=>String(y.r.id)===String(id));return{acao:a.value.trim(),local:l.value.trim()===(x?x.r.area||'':'')?undefined:l.value.trim(),resp:p.value.trim()}};
-  ['sbac','sblo','sbre'].forEach(k=>box.querySelectorAll(`[data-${k}]`).forEach(i=>i.onchange=()=>{const id=i.dataset[k];sobSet(id,rascunho(id));if(M.mode==='repo')dUI()}));
+  ['sbac','sblo','sbre'].forEach(k=>box.querySelectorAll(`[data-${k}]`).forEach(i=>i.onchange=()=>{const id=i.dataset[k];sobSet(id,rascunho(id))}));
   box.querySelectorAll('[data-sbenv]').forEach(b=>b.onclick=()=>{const id=b.dataset.sbenv,d=rascunho(id);if(!d.acao){const a=campo(id,'sbac');a.focus();a.placeholder='Escreva a ação antes de enviar';return}sobSet(id,{...d,st:'gerar'});rr()});
   const lg=$('#sbLogin');if(lg)lg.onclick=()=>{M.after=()=>renderSob();openLogin()};
-  const sv=$('#sbSave');if(sv)sv.onclick=async()=>{
-    sv.disabled=true;sv.textContent='Publicando…';
-    const r=await publishKind('sosrev');
-    if(r.ok){sob.dirty=false;renderSob()}else{renderSob();const m=$('#sbMsg');if(m){m.hidden=false;m.className='msg err';m.textContent=r.msg}}
-  };
   $('#sbAc').onclick=()=>{
     const rv0=store.sosrev?.data||{};
     const it=all.filter(x=>sobSit(x.r.id)==='gerar').sort((a,b)=>a.r.data-b.r.data);
     const rows=it.map(x=>{const r=x.r,v=rv0[r.id]||{};return[r.id,fdate(r.data),r.lider,v.local!=null?v.local:(r.area||''),v.acao||'',v.resp||'']});
     const ws=XLSX.utils.aoa_to_sheet([['ID do SOS','Data do SOS','Líder','Local','Ação','Responsável'],...rows]);ws['!cols']=[10,12,26,26,70,26].map(w=>({wch:w}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ações');XLSX.writeFile(wb,'Acoes SOS para Enablon.xlsx');
-  };
-  $('#sbXls').onclick=()=>{
-    const head=['ID do SOS','Data','Líder','Área e máquina','Turno','Atividade','Força','Temas','Por que apareceu','Atos seguros (N)','Atos inseguros (O)','Experiência (W)','Checklist com NÃO','Situação','Ação','Local','Responsável'];
-    const rows=lista.map(x=>{const r=x.r,rv=rev[r.id]||{};return[r.id,fdate(r.data),r.lider,r.area,r.turno,r.ativ,x.t.forca,x.t.temas.join('; '),x.t.motivos.join('; '),r.n,r.o,r.w,(r.ck||[]).map((v,i)=>norm(v)==='nao'?SOB_CK[i]:'').filter(Boolean).join('; '),SOB_SIT[sobSit(r.id)],rv.acao||'',rv.local!=null?rv.local:(r.area||''),rv.resp||'']});
-    const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[8,11,24,18,9,24,9,26,40,50,50,50,30,12,50,24,24].map(w=>({wch:w}));
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Oportunidades');XLSX.writeFile(wb,'Oportunidades SOS '+(sob.mes||'todos')+'.xlsx');
   };
 }
 function route(){
