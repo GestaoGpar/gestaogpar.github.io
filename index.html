@@ -254,6 +254,33 @@ body.locked .view{display:none!important}
 .mbox.wide{width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
 @media(max-width:560px){.mgrid{grid-template-columns:1fr 70px 60px}.mgrid .nm,.mgrid .h:nth-child(3){display:none}}body.locked #lockBox{display:none}
 .gate{max-width:420px;margin:48px auto;display:flex;flex-direction:column;gap:12px}
+.sob-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:12.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:99px;padding:4px 11px;cursor:pointer}
+.chip.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sob-list{display:flex;flex-direction:column;gap:12px}
+.sob-it{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--laranja);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.sob-it.feito{border-left-color:var(--ch-ok)}
+.sob-h{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:13px}
+.sob-h .mono{margin-left:auto;color:var(--muted)}
+.sob-t{font-weight:700}.sob-t span{font-weight:400;color:var(--muted)}
+.sob-m{font-size:12.5px;color:var(--muted)}
+.sob-ck{display:flex;flex-wrap:wrap;gap:6px}
+.sob-bs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.sob-b{min-width:0}
+.sob-b span{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.sob-b p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.sob-b mark{background:color-mix(in srgb,var(--amarelo) 55%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.sob-ed{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border-top:1px dashed var(--line);padding-top:8px}
+.sob-ed label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px;min-width:0}
+.sob-ed .grow{flex:1;min-width:220px}
+.sob-ed input,.sob-ed select{font:inherit;font-size:13.5px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;max-width:100%}
+.sob-ed.ro{align-items:center}
+.up-who{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.up-sec{display:flex;flex-direction:column;gap:12px;padding:18px}
+.up-sec h3{margin:0;font-size:17px;font-weight:800}
+.up-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.up-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -287,50 +314,6 @@ body.locked .view{display:none!important}
     <button class="btn" type="submit" id="gtOk">Entrar</button>
   </form>
 </main>
-
-<div class="modal" id="upModal" hidden role="dialog" aria-modal="true" aria-labelledby="upT">
-  <div class="mbox wide">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="upT">Atualizar dados</h2><button class="btn ghost" type="button" id="upClose">Fechar</button></div>
-  <section id="uploadPanel" aria-label="Atualizar arquivos">
-    <div class="upload">
-      <div class="drop" id="dropEvents" data-kind="events">
-        <b>1. Eventos e ações vinculadas (Excel)</b>
-        <span class="meta" id="metaEvents">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropActions" data-kind="actions">
-        <b>2. Ações (export CSV ou Excel)</b>
-        <span class="meta" id="metaActions">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropSos" data-kind="sos">
-        <b>4. SOS Liderança (Excel do SharePoint)</b>
-        <span class="meta" id="metaSos">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropPessoal" data-kind="pessoal">
-        <b>5. Movimentação pessoal (Excel com Nº pessoal e Nome completo)</b>
-        <span class="meta" id="metaPessoal">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropSubs" data-kind="subs">
-        <b>6. Subtarefas dos planos de ação (CSV)</b>
-        <span class="meta" id="metaSubs">Nenhum arquivo carregado.</span>
-      </div>
-      <div class="drop" id="dropInfo" data-kind="info">
-        <b>3. Eventos com risco (CSV, opcional)</b>
-        <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
-      <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
-      <button class="btn" id="pick" type="button">Escolher arquivos</button>
-      <span class="small">Selecione todos de uma vez, com qualquer nome (o número no final da exportação não importa). O app identifica o tipo pelo conteúdo e substitui o anterior do mesmo tipo.</span>
-      <button class="btn ghost" id="clear" type="button" style="margin-left:auto">Limpar dados</button>
-    </div>
-    <div class="small" id="pubNote" style="margin-top:8px" hidden>Os arquivos enviados aqui são publicados no GitHub e aparecem para todos em cerca de 1 minuto.</div>
-    <div id="status" style="margin-top:10px" hidden></div>
-  </section>
-
-    <div class="row" style="justify-content:space-between;align-items:center"><span class="small" id="upWho"></span><button class="btn ghost" type="button" id="upLogout">Sair do modo edição</button></div>
-  </div>
-</div>
 
 <div class="modal" id="arModal" hidden role="dialog" aria-modal="true" aria-labelledby="arT">
   <div class="mbox wide">
@@ -393,7 +376,14 @@ body.locked .view{display:none!important}
       <span class="go">Abrir painel →</span>
       <span class="bar-hover"></span>
     </a>
-    <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
+    <a class="tile" href="#oportunidades-sos">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+      <h3>Oportunidades de melhoria (SOS)</h3>
+      <p>Observações do SOS que indicam possíveis melhorias, separadas para análise técnica.</p>
+      <div class="stat" id="tileSob">Nenhum dado carregado ainda.</div>
+      <span class="go">Abrir painel →</span>
+      <span class="bar-hover"></span>
+    </a>
     <div class="tile soon"><span class="tag">Em breve</span><h3>Novo painel</h3><p>Espaço reservado para o próximo indicador.</p></div>
   </div>
 </main>
@@ -424,6 +414,64 @@ body.locked .view{display:none!important}
   <div class="sos-bar"><label>Mês<select id="sosMes"></select></label><details class="sos-flt" id="sosFlt"><summary id="sosFltS">Pessoas no gráfico</summary><div class="pop" id="sosFltL"></div></details><button class="btn" type="button" id="sosMetas">Definir metas</button><button class="btn ghost" type="button" id="sosDl">Baixar gráfico (PNG)</button><span class="small" id="sosInfo"></span></div>
   <section class="panel"><div id="sosChart"></div></section>
   <section class="panel"><div class="tw" id="sosTable"></div></section>
+</main>
+
+<main id="viewSob" class="wrap view" hidden>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Oportunidades de melhoria (SOS)</span></nav>
+  <div class="top"><div><h2 class="page-title">Oportunidades de melhoria (SOS)</h2><div class="sub">Observações do SOS da GPAR que podem trazer melhorias, separadas automaticamente para a sua análise.</div></div></div>
+  <div id="sobBody"></div>
+</main>
+
+<main id="viewUp" class="wrap view" hidden>
+  <nav class="crumb" aria-label="Você está em"><a href="#home">Início</a><span aria-hidden="true">›</span><span>Atualizar dados</span></nav>
+  <div class="top">
+    <div><h2 class="page-title">Atualizar dados</h2><div class="sub">Envie os arquivos de cada assunto. O site reconhece o tipo pelo conteúdo (o nome do arquivo não importa) e substitui o anterior do mesmo tipo.</div></div>
+    <div class="up-who"><span class="small" id="upWho"></span><button class="btn ghost" type="button" id="upLogout">Sair do modo edição</button></div>
+  </div>
+  <input type="file" id="file" accept=".xlsx,.xls,.csv,.txt" multiple hidden>
+  <section class="panel up-sec up-all">
+    <div class="up-h"><div><h3>Subir tudo de uma vez</h3><div class="small">Selecione ou arraste todos os arquivos juntos, de qualquer assunto. O site descobre o tipo de cada um e coloca no quadrado certo.</div></div><button class="btn" type="button" data-pick>Escolher todos os arquivos</button></div>
+  </section>
+  <div class="small" id="pubNote" hidden>Os arquivos enviados aqui são publicados no GitHub e aparecem para todos em cerca de 1 minuto.</div>
+  <div id="status" hidden></div>
+
+  <section class="panel up-sec" aria-labelledby="upT1">
+    <div class="up-h"><div><h3 id="upT1">Relatos e ações</h3><div class="small">Alimenta Gestão de relatos e Controle de ações.</div></div><button class="btn" type="button" data-pick>Escolher arquivos</button></div>
+    <div class="upload">
+      <div class="drop" id="dropEvents" data-kind="events">
+        <b>Eventos e ações vinculadas (Excel)</b>
+        <span class="meta" id="metaEvents">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropInfo" data-kind="info">
+        <b>Eventos com risco (CSV)</b>
+        <span class="meta" id="metaInfo">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropActions" data-kind="actions">
+        <b>Ações (export CSV ou Excel)</b>
+        <span class="meta" id="metaActions">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropSubs" data-kind="subs">
+        <b>Subtarefas dos planos de ação (CSV)</b>
+        <span class="meta" id="metaSubs">Nenhum arquivo carregado.</span>
+      </div>
+      <div class="drop" id="dropPessoal" data-kind="pessoal">
+        <b>Movimentação pessoal (Excel com Nº pessoal e Nome completo)</b>
+        <span class="meta" id="metaPessoal">Nenhum arquivo carregado.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel up-sec" aria-labelledby="upT2">
+    <div class="up-h"><div><h3 id="upT2">SOS</h3><div class="small">Alimenta SOS Liderança e Oportunidades de melhoria. Envie o CSV "SOS - BWS Banco de Dados".</div></div><button class="btn" type="button" data-pick>Escolher arquivos</button></div>
+    <div class="upload">
+      <div class="drop" id="dropSos" data-kind="sos">
+        <b>SOS (CSV Banco de Dados)</b>
+        <span class="meta" id="metaSos">Nenhum arquivo carregado.</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="up-foot"><span class="small">Dica: dá para selecionar ou arrastar vários arquivos de uma vez, de assuntos diferentes.</span><button class="btn ghost" id="clear" type="button">Limpar dados</button></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -569,11 +617,21 @@ function parseActions(rows,hi){
 function parseSos(rows,hi){
   const head=rows[hi].map(c=>norm(c));
   const iL=head.indexOf('lider'),iD=head.findIndex(h=>h==='data e hora'),iA=head.findIndex(h=>h.startsWith('gerencia e area')),iI=head.indexOf('id'),iT=head.indexOf('titulo');
+  const st=p=>head.findIndex(h=>h.startsWith(p));
+  const iAm=st('area e maquina'),iTu=head.indexOf('turno'),iAt=st('atividade'),iN=st('atos seguros'),iO=st('atos inseguros'),iW=st('de modo geral');
+  const iCk=['como voce esta se sentindo','2. os procedimentos','3. o checklist','4. o(a) empregado','5. as luvas','6. as ferramentas','7. os equipamentos'].map(st);
+  const tx2=v=>{const s=txt(v);return s==='None'?'':s};
   const out=[];
   for(const r of rows.slice(hi+1)){
     const area=txt(r[iA]);if(!/GPAR/i.test(area))continue;
     const lider=txt(r[iL]),data=pdate(r[iD]);if(!lider||data==null)continue;
-    out.push({id:txt(r[iI]),lider,data,titulo:txt(r[iT])});
+    const o={id:txt(r[iI]),lider,data,titulo:txt(r[iT])};
+    if(iN>=0||iO>=0||iW>=0){
+      o.area=tx2(r[iAm]);o.turno=tx2(r[iTu]);o.ativ=tx2(r[iAt]);
+      o.n=tx2(r[iN]);o.o=tx2(r[iO]);o.w=tx2(r[iW]);
+      o.ck=iCk.map(i=>i<0?'':tx2(r[i]).toUpperCase());
+    }
+    out.push(o);
   }
   return out;
 }
@@ -614,7 +672,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null,sosrev:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -969,6 +1027,7 @@ function tabConc(){
   const L={
     ab:{t:`Relatos abertos em ${fdate(D)}`,r:aberto},
     co:{t:`Relatos concluídos em ${fdate(D)}`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===D)},
+    ab2:{t:`Relatos abertos em ${fdate(D2)}`,r:aberto2},
     av:{t:`Relatos abertos em ${fdate(D2)} que já foram avaliados`,r:aberto2.filter(e=>e.risco!=='Não classificado')},
     sa:{t:`Relatos abertos em ${fdate(D2)} que ficaram sem ação`,r:aberto2.filter(e=>e.estado==='sem-acao')},
     sc:{t:`Relatos abertos em ${fdate(D2)} sem classificação`,r:aberto2.filter(e=>e.risco==='Não classificado')}
@@ -978,18 +1037,19 @@ function tabConc(){
   const pc=n=>aberto2.length?` (${Math.round(n/aberto2.length*100)}%)`:'';
   const card=(k,v,l,cls,ex)=>`<button type="button" class="kpi ${cls||''}${cv.lista===k?' sel':''}" data-cv="${k}" aria-pressed="${cv.lista===k}"><div class="v">${v}</div><div class="l">${l}${ex||''}</div></button>`;
   $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
-  <div class="filters"><label>Dia<input type="date" id="cvDia" value="${esc(cv.dia)}" max="${esc(todayISO())}"></label><button class="btn ghost" type="button" id="cvHoje" title="Escolhe ontem">Dia (-1)</button>
-   <div class="small">Dia analisado: ${wd} ${fdate(D)}. "Abertos" são os relatos com data de relato neste dia. Na 2ª linha o acompanhamento é do dia anterior a ele (${wd2} ${fdate(D2)}): quantos desses relatos a equipe já avaliou. Clique num card para ver a lista.</div></div>
+  <div class="filters"><label>Dia<input type="date" id="cvDia" value="${esc(cv.dia)}" max="${esc(todayISO())}"></label><button class="btn ghost" type="button" id="cvHoje" title="Escolhe ontem">Dia (-1)</button></div>
   ${m.temInfo?'':'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e sem classificação: o risco (Alta, Médio, Baixo) vem da coluna "Actual Gravidade" dela.</div>'}
+  <div class="small"><b>${wd} ${fdate(D)}</b></div>
   <div class="kpis">
    ${card('ab',L.ab.r.length,'relatos abertos no dia')}
    ${card('co',L.co.r.length,'relatos concluídos no dia','ok')}
    </div>
-   <div class="small"><b>Relatos abertos em ${wd2} ${fdate(D2)}</b> (${aberto2.length}): acompanhamento de avaliação</div>
+   <div class="small"><b>${wd2} ${fdate(D2)}</b></div>
    <div class="kpis">
+   ${card('ab2',L.ab2.r.length,'relatos abertos no dia')}
    ${card('av',L.av.r.length,'relatos avaliados','',pc(L.av.r.length))}
-   ${card('sa',L.sa.r.length,'relatos que ficaram sem ações','warn',pc(L.sa.r.length))}
    ${card('sc',L.sc.r.length,'relatos sem classificação',L.sc.r.length?'bad':'ok',pc(L.sc.r.length))}
+   ${card('sa',L.sa.r.length,'relatos que ficaram sem ações','warn',pc(L.sa.r.length))}
   </div>
   <h3 style="margin:0">${cur.t}: ${rows.length}</h3>
   <div class="tw"><table><thead><tr><th>Data do relato</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Risco</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
@@ -1197,11 +1257,11 @@ async function handleFiles(files){
       done.push((r.kind==='subs'?'Subtarefas':r.kind==='pessoal'?'Movimentação pessoal':r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
     }catch(e){setStatus(e.message||String(e),'err');console.error(e);render();return}
   }
-  build();render();renderSos();renderNomesInfo();renderCA();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
+  build();render();renderSos();renderSob();renderNomesInfo();renderCA();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
 }
-$('#pick').onclick=()=>$('#file').click();
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>$('#file').click());
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null,sosrev:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
@@ -1568,7 +1628,7 @@ $('#sosMes').onchange=e=>{sosMes=e.target.value;$('#sosFltL').innerHTML='';rende
 $('#sosFltL').addEventListener('change',e=>{
   const k=e.target.dataset.k;if(!k)return;
   const set=new Set(exMem[sosMes]||[]);e.target.checked?set.delete(k):set.add(k);
-  exMem[sosMes]=[...set];exSet(exMem);renderSos();
+  exMem[sosMes]=[...set];exSet(exMem);renderSos();renderSob();
 });
 $('#sosFltL').addEventListener('click',e=>{if(e.target.id==='sosShowAll'){exMem[sosMes]=[];exSet(exMem);$('#sosFltL').innerHTML='';renderSos()}});
 $('#sosDl').onclick=sosDownload;
@@ -1612,16 +1672,157 @@ $('#mSave').onclick=async()=>{
   if(ok){$('#metaModal').hidden=true;$('#sosFltL').innerHTML='';renderSos()}
 };
 
+/* ---------- Oportunidades de melhoria (SOS): triagem por regras, a decisão técnica é de quem analisa ---------- */
+const SOB_CK=['Condição do empregado','Procedimentos (PPO) claros','Checklist de autogestão','EPIs adequados','Luvas adequadas','Ferramentas adequadas','Equipamentos auxiliares'];
+const SOB_NEG=/\b(sem|nenhum[a]?s?|nao (ha|houve|foi|foram|identific\w*|observ\w*|ocorr\w*|apresent\w*|teve)|isento de|ausencia de)\s+(\w+\s+){0,2}?(desvio|ato inseguro|atos inseguros|avaria|irregularidade|problema|falha|dano|ocorrencia|pendencia|nao conformidade|risco|observacao|observacoes|vazamento|condicao insegura|anormalidade|ponto de melhoria|melhoria)\w*/g;
+const SOB_NADA=/\b(n\/?a|n\.a|na|nada|nenhum[a]?s?|nao|sem|houve|ha|foi|foram|observad\w*|observac\w*|identificad\w*|encontrad\w*|ocorr\w*|apresentad\w*|ato[s]?|inseguro[s]?|desvio[s]?|ocorrencia[s]?|durante|aplica|tudo|ok|esta|estao|conforme|normal|ate|momento|abordagem|realizada|operador|nesta|neste|atividade|maquina parada|de|da|do|em|se|a|o|as|os|e|na|no)\b/g;
+const sobVazio=t=>t.length<=90&&t.replace(SOB_NADA,' ').replace(/[^a-z]/g,'').length<4;
+const SOB_STOP=new Set('uso usando utilizando utiliza utilizou utilizacao correto corretos correta corretas corretamente epi epis adequado adequados adequada adequadas conhece conhecimento conhecem risco riscos perigo perigos procedimento procedimentos atividade atividades operador operadores operadora colaborador colaboradores empregado empregados seguindo segue seguem seguiu autogestao auto gestao preenchida preenchido preenchidos checklist boa bom bem tranquila tranquilo abordagem positiva positivo comunicativo comunicativa proativo proativa proatividade equipamento equipamentos ferramentas ferramenta sabe sabem demonstra demonstrou demonstrando ciencia ciente consciencia consciente area seguranca seguro segura todos todas todo toda com para pela pelo das dos uma uns que por mais muito muita como esta estava foram sendo ser tem tinha mesmo sobre entre durante apos setor processo relacionados relacionado importancia padroes padrao luvas luva oculos protetor auricular mascara capacete bota calcado uniforme cartao treinamento dia dentro realizando realizada realizado realizou faz fazendo feito fez abordado conversa conversamos conversado dialogo aberto aberta receptivo receptiva engajado engajada focado focada atento atenta atencao cuidado cuidados distancia carga cargas bastao'.split(' '));
+const sobPalavras=t=>t.replace(/[^a-z0-9 ]/g,' ').split(' ').filter(w=>w.length>3&&!SOB_STOP.has(w)).length;
+const SOB_FORTE=[/\b(solt[ao]s?|soltando)\b/,/danific\w+|quebrad\w+|avariad\w+|trincad\w+|rasgad\w+|furad\w+|enferruj\w+|corroid\w+|desgastad\w+/,/vazament\w+|vazand\w+|\bpoca\w*|goteira|infiltra\w+|oleo no piso/,/irregularidade\w*|piso irregular|buraco\w*|desnivel|desniveis|escorreg\w+|derrapa\w+|patinando/,/improvis\w+|inadequad\w+|insuficien\w+|precari\w+/,/\bfalta\b|faltando|\bausen\w+|nao (possui|tem|existe)\b/,/desorganiz\w+|sujeira\w*|obstru\w+|bloquead\w+|entulho|empilh\w+ (irregular|incorret\w+)/,/sem (protecao|sinalizacao|identificacao|travamento|padroniz\w+|cinta\w*|iluminacao|guarda\s?corpo|tampa|dispositivo|calco|aterramento)/,/condicao (identificada|insegura)|nao conformidade\w*|\bdesvio\b|acao imediata/,/ponto[s]? de melhoria|op\w{0,3}ortunidade[s]?|solicit\w+ (a )?melhoria|necessidade de melhoria|\bmelhoria[s]?\s*:|\bmelori\w*/,/abri(u|ndo|mos|r)\s+(uma\s+)?(os|ordem)|abert[ao]s?\s+(uma\s+)?(os|ordem)|\bos\s+(aberta|solicitada)|ordem de servico|solicit\w+ (a )?(reparo|manutencao|ajuste|troca|correcao|adequacao|confeccao|compra|instalacao|suporte)/,/\bnao (esta|estava|estao|estavam|utiliz\w+|usa\w*|usava\w*|respeit\w+|segu\w+|atend\w+|funcion\w+|cumpr\w+)\b/];
+const SOB_FRACO=[/risco de|potencial de|podendo (causar|gerar|cair|levar|ocasionar)|pode (causar|gerar|cair|levar|ocasionar)/,/precisa\w*|necessit\w+|necessidade|deveria\w*|poderia\w*|aconselh\w+|recomend\w+|sugest\w+|sugir\w+|\bsugiro\b|melhorar/,/ergonom\w+|postura|esforco (fisico|excessivo)|\bdistra\w+|\bcelular\b|\bpressa\b/,/\bexpost[oa]s?\b|\bexposicao\b/,/\bmelhori\w*|\bmelhor(ar|ia|ias)\b|sugeri\w+|possibilidade|levantou|pontu(ou|aram)|apont\w+|dificuldade\w*|dificil|dificulta\w*|demor\w+|reclam\w+|preocup\w+|\bpodem?\b|poder(ia|iam)|\baberta\b|\bacao\b|\bordem\b/,/identific(ou|ado|ada|amos|ei)\b|relat(ou|aram|ado)\b|inform(ou|aram)|questio\w+|\bpediu|solicit\w+|orient(ado|ada|ados|amos|ei)\b|reforc\w+|alert(ou|ado|amos|ei)\b|advert\w+|conscientiz\w+|corrig\w+|interromp\w+|paraliz\w+|esbarr\w+|colis\w+|\bqueda\b|\bcair\b|\bcaiu\b|tropec\w+|acident\w+|incident\w+|\bquase\b|apertad\w+|escuro|\bcalor\b|\bruido\b|poeira|cheiro|visibilidade|\bespaco\b|pesad[oa]s?\b|\bpara fora\b|folg\w+|batid[oa]s?|\bbat(eu|er)\b|tombad\w+|inclinad\w+|travad[oa]s?|emperr\w+|\bfalh\w+|\bnao\b|\bsem\b/];
+const SOB_TEMAS=[['EPI',/\bepi'?s?\b|luva\w*|oculos|abafador|protetor auricular|mascara|respirador|\bbota\w*|calcado\w*|capacete|uniforme|cinto|talabarte|avental|perneira|mangote|protecao individual/],['Piso e infraestrutura',/\bpiso\b|buraco\w*|desniv\w+|irregular\w*|calcada|rampa|doca|escada\w*|corrimao|degrau\w*|iluminacao|telhado|goteira|vazament\w+|\bpoca\w*|grade\w*|guarda\s?corpo|sinaliz\w+|demarca\w+|faixa|portao|ar condicionado|ventila\w+|ruido|poeira|infiltra\w+/],['Equipamento e ferramenta',/ferramenta\w*|ponte rolante|talha|\bmaquina\w*|equipamento\w*|empilhadeira|\bcabo\b|\bcorrente\w*|cinta\w*|gancho|moitao|sensor|protecao|enclausur\w+|barreira|tampa|painel|comando|botoeira|esteira|disco|lambreta|carreteira|\bpta\b|plataforma|guincho|solda\w*|compressor|mangueira|ordem de servico/],['Procedimento e treinamento',/procediment\w+|\bppo\b|\bpps\b|\bfps\b|checklist|autogestao|treinament\w+|instruc\w+|orienta\w+|padroniz\w+|permissao|bloqueio|analise de risco|\bapr\b/],['Organização e 5S',/\b5s\b|organiza\w+|limpeza|armazen\w+|empilh\w+|estoque|desorganiz\w+|sujeir\w+|entulho|descarte|residuo\w*|sucata|cacamba/],['Movimentação e trânsito',/pedestre\w*|transito|empilhadeira|caminh\w+|veiculo\w*|velocidade|ponte rolante|movimenta\w+|icamento|carga\w*|\bcesto\w*|bobina\w*|carretel|carreteis/],['Ergonomia e postura',/ergonom\w+|postura|esforco|levantamento|\bpeso\b|pesad\w+|repetitiv\w+|torcao/],['Trabalho em altura',/\baltura\b|\bpta\b|andaime|ancoragem|linha de vida|cinto parquedista/],['Comportamento e atenção',/atencao|distra\w+|celular|pressa|conversa|percepcao de risco|desatent\w+/]];
+const SOB_CKTEMA={1:'Procedimento e treinamento',2:'Procedimento e treinamento',3:'EPI',4:'EPI',5:'Equipamento e ferramenta',6:'Equipamento e ferramenta'};
+function sobTriar(r){
+  const cl={};
+  for(const k of ['n','o','w']){const t=norm(r[k]);cl[k]=t==='none'?'':t}
+  const motivos=[];let pts=0;
+  (r.ck||[]).forEach((v,i)=>{if(norm(v)==='nao'){motivos.push('Checklist: '+SOB_CK[i]+' = NÃO');pts+=2}});
+  const rot={o:['Ato inseguro descrito (O)','Ato inseguro possível (O)'],n:['Oportunidade citada nos atos seguros (N)','Possível oportunidade nos atos seguros (N)'],w:['Melhoria ou problema na experiência (W)','Possível melhoria na experiência (W)']};
+  for(const k of ['o','n','w']){
+    const t=cl[k];if(!t)continue;
+    if(k==='o'&&sobVazio(t))continue;
+    const lim=t.replace(SOB_NEG,' ');
+    if(SOB_FORTE.some(p=>p.test(lim))){motivos.push(rot[k][0]);pts+=2}
+    else if(SOB_FRACO.some(p=>p.test(lim))){motivos.push(rot[k][1]);pts+=1}
+    else if(k==='o'&&lim.trim().length>3){motivos.push('Ato inseguro preenchido (conferir) (O)');pts+=1}
+    else if(k!=='o'&&sobPalavras(lim)>=8){motivos.push(k==='n'?'Texto com conteúdo nos atos seguros (conferir) (N)':'Texto com conteúdo na experiência (conferir) (W)');pts+=1}
+  }
+  if(!pts)return null;
+  const all=[cl.o,cl.n,cl.w].join(' ');
+  const temas=SOB_TEMAS.filter(([,p])=>p.test(all)).map(x=>x[0]);
+  (r.ck||[]).forEach((v,i)=>{const m=SOB_CKTEMA[i];if(norm(v)==='nao'&&m&&!temas.includes(m))temas.unshift(m)});
+  return{forca:pts>=2?'Forte':'Possível',motivos,temas:temas.length?temas:['Outros']};
+}
+function sobHL(text){
+  const t=String(text||'');if(!t)return'';
+  const n=t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+  if(n.length!==t.length)return esc(t);
+  const skip=[];let m;const ng=new RegExp(SOB_NEG.source,'g');while((m=ng.exec(n)))skip.push([m.index,m.index+m[0].length]);
+  const rg=[];
+  for(const p of [...SOB_FORTE,...SOB_FRACO]){const g=new RegExp(p.source,'g');while((m=g.exec(n))){if(!m[0]){g.lastIndex++;continue}const a=m.index,b=a+m[0].length;if(!skip.some(([x,y])=>a<y&&b>x))rg.push([a,b])}}
+  rg.sort((a,b)=>a[0]-b[0]);const mg=[];for(const r of rg){const l=mg[mg.length-1];if(l&&r[0]<=l[1])l[1]=Math.max(l[1],r[1]);else mg.push([r[0],r[1]])}
+  let o='',i=0;for(const [a,b] of mg){o+=esc(t.slice(i,a))+'<mark>'+esc(t.slice(a,b))+'</mark>';i=b}
+  return o+esc(t.slice(i));
+}
+const sob={mes:null,lider:'',forca:'',sit:'pend',tema:'',q:'',n:50,dirty:false};
+const SOB_SIT={pend:'Pendente',rev:'Revisado',desc:'Descartado',acao:'Virou ação'};
+let sobCache={src:null,list:[]};
+function sobList(){
+  const s=store.sos;if(!s)return[];
+  if(sobCache.src!==s)sobCache={src:s,list:(s.data||[]).filter(r=>r.ck).map(r=>({r,t:sobTriar(r)})).filter(x=>x.t)};
+  return sobCache.list;
+}
+const sobSit=id=>(store.sosrev?.data||{})[id]?.st||'pend';
+function sobMesDef(meses){const cur=mesKey(todayUTC());return meses.includes(cur)?cur:meses[0]}
+function sobSet(id,patch){
+  const cur=store.sosrev?.data||{},it={...(cur[id]||{}),...patch,em:Date.now()};
+  if((it.st==='pend'||!it.st)&&!(it.nota||'').trim()){const d={...cur};delete d[id];store.sosrev={name:'sosrev',loadedAt:Date.now(),v:1,data:d}}
+  else store.sosrev={name:'sosrev',loadedAt:Date.now(),v:1,data:{...cur,[id]:it}};
+  if(M.mode==='repo')sob.dirty=true;else dbSet('sosrev',store.sosrev);
+}
+function renderSob(){
+  const box=$('#sobBody'),tile=$('#tileSob');if(!box||!tile)return;
+  const data=store.sos?.data||[],has=data.some(r=>r.ck);
+  const canEdit=M.mode!=='repo'||!!M.token;
+  if(!data.length){tile.textContent='Nenhum dado carregado ainda.';box.innerHTML='<div class="panel empty">Ainda não há dados de SOS. '+(M.mode==='repo'?'Quem atualiza o painel entra pelo cadeado no canto superior direito.':'Use o cadeado no canto superior direito para enviar a planilha de SOS.')+'</div>';return}
+  if(!has){tile.textContent='Envie de novo a planilha de SOS.';box.innerHTML='<div class="msg">A planilha de SOS publicada não tem os textos das observações. Envie de novo o arquivo de SOS (o "Banco de Dados", com as colunas de atos seguros, atos inseguros e experiência) pelo cadeado.</div>';return}
+  const all=sobList(),rev=store.sosrev?.data||{};
+  const comTexto=data.filter(r=>r.ck);
+  const meses=[...new Set(comTexto.map(r=>mesKey(r.data)))].sort().reverse();
+  if(sob.mes===null||(sob.mes&&!meses.includes(sob.mes)))sob.mes=sobMesDef(meses);
+  const ok=(x,skip)=>(skip==='mes'||!sob.mes||mesKey(x.r.data)===sob.mes)&&(!sob.lider||x.r.lider===sob.lider)&&(!sob.forca||x.t.forca===sob.forca)&&(skip==='sit'||!sob.sit||(sob.sit==='todas'?true:sobSit(x.r.id)===sob.sit))&&(skip==='tema'||!sob.tema||x.t.temas.includes(sob.tema))&&(!sob.q||norm([x.r.titulo,x.r.lider,x.r.area,x.r.ativ,x.r.n,x.r.o,x.r.w].join(' ')).includes(norm(sob.q)));
+  const lista=all.filter(x=>ok(x)).sort((a,b)=>(b.t.forca==='Forte')-(a.t.forca==='Forte')||b.r.data-a.r.data);
+  const doMes=comTexto.filter(r=>(!sob.mes||mesKey(r.data)===sob.mes)&&(!sob.lider||r.lider===sob.lider));
+  const baseTema=all.filter(x=>ok(x,'tema'));
+  const cT={};baseTema.forEach(x=>x.t.temas.forEach(t=>cT[t]=(cT[t]||0)+1));
+  const lideres=[...new Set(comTexto.map(r=>r.lider))].sort((a,b)=>a.localeCompare(b,'pt'));
+  const mDef=sobMesDef(meses),pendMes=all.filter(x=>mesKey(x.r.data)===mDef&&sobSit(x.r.id)==='pend').length,candMes=all.filter(x=>mesKey(x.r.data)===mDef).length;
+  tile.innerHTML=`<b>${pendMes}</b> oportunidades pendentes de análise<br><span style="opacity:.8">${candMes} candidatas em ${mesNome(mDef).toLowerCase()}. Triagem automática.</span>`;
+  const nF=lista.filter(x=>x.t.forca==='Forte').length;
+  const sel=(id,lab,opts,val)=>`<label>${lab}<select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(val)===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const nDirty=sob.dirty&&canEdit&&M.mode==='repo';
+  const itens=lista.slice(0,sob.n).map(x=>{
+    const r=x.r,id=r.id,rv=rev[id]||{},st=rv.st||'pend';
+    const ckNao=(r.ck||[]).map((v,i)=>norm(v)==='nao'?`<span class="pill p-bad">NÃO: ${esc(SOB_CK[i])}</span>`:'').join('');
+    const bl=[['Atos seguros observados (N)',r.n],['Atos inseguros observados (O)',r.o],['Experiência da abordagem (W)',r.w]].filter(([,v])=>v).map(([l,v])=>`<div class="sob-b"><span>${l}</span><p>${sobHL(v)}</p></div>`).join('');
+    const ed=canEdit?`<div class="sob-ed"><label>Situação<select data-sbst="${esc(id)}">${Object.entries(SOB_SIT).map(([k,l])=>`<option value="${k}"${st===k?' selected':''}>${l}</option>`).join('')}</select></label><label class="grow">Minha análise<input type="text" data-sbnota="${esc(id)}" value="${esc(rv.nota||'')}" placeholder="Anote sua interpretação ou o número da ação"></label></div>`
+      :(st!=='pend'||rv.nota?`<div class="sob-ed ro"><span class="pill ${st==='acao'?'p-ok':st==='desc'?'p-idle':'p-warn'}">${SOB_SIT[st]}</span>${rv.nota?`<span>${esc(rv.nota)}</span>`:''}</div>`:'');
+    return`<article class="sob-it ${st!=='pend'?'feito':''}">
+      <div class="sob-h"><b>${fdate(r.data)}</b><span>${esc(r.lider)}</span><span>${esc([r.area,r.turno].filter(Boolean).join(' · '))}</span><span class="pill ${x.t.forca==='Forte'?'p-bad':'p-warn'}">${x.t.forca}</span>${x.t.temas.map(t=>`<span class="pill p-idle">${esc(t)}</span>`).join('')}<span class="small mono">SOS ${esc(id)}</span></div>
+      ${r.titulo||r.ativ?`<div class="sob-t">${esc(r.titulo)}${r.ativ&&norm(r.ativ)!==norm(r.titulo)?` <span>· ${esc(r.ativ)}</span>`:''}</div>`:''}
+      <div class="sob-m"><b>Por que apareceu:</b> ${x.t.motivos.map(esc).join(' · ')}</div>
+      ${ckNao?`<div class="sob-ck">${ckNao}</div>`:''}
+      <div class="sob-bs">${bl||'<div class="small">Sem texto nas observações; marcado só pelo checklist.</div>'}</div>
+      ${ed}
+    </article>`}).join('');
+  box.innerHTML=`<div class="filters">
+    ${sel('sbMes','Mês',[['','Todos'],...meses.map(m=>[m,mesLabel(m)])],sob.mes)}
+    ${sel('sbLider','Líder',[['','Todos'],...lideres.map(l=>[l,l])],sob.lider)}
+    ${sel('sbForca','Força',[['','Todas'],['Forte','Forte'],['Possível','Possível']],sob.forca)}
+    ${sel('sbSit','Situação',[['todas','Todas'],['pend','Pendentes'],['rev','Revisadas'],['desc','Descartadas'],['acao','Viraram ação']],sob.sit)}
+    <label>Buscar<input type="search" id="sbQ" value="${esc(sob.q)}" placeholder="palavra, área, máquina"></label>
+    <button class="btn ghost" type="button" id="sbClr">Limpar filtros</button>
+    <button class="btn ghost" type="button" id="sbXls">Baixar Excel</button>
+    ${canEdit&&M.mode==='repo'?`<button class="btn" type="button" id="sbSave"${nDirty?'':' disabled'}>Publicar análises</button>`:''}
+    ${M.mode==='repo'&&!M.token?'<button class="btn ghost" type="button" id="sbLogin">Entrar para registrar análises</button>':''}
+  </div>
+  <div class="small" id="sbMsg"${nDirty?'':' hidden'}>Há análises ainda não publicadas. Clique em "Publicar análises" para todos verem.</div>
+  <div class="kpis">
+    <div class="kpi"><div class="v">${doMes.length}</div><div class="l">SOS no período${sob.lider?' (líder filtrado)':''}</div></div>
+    <div class="kpi"><div class="v">${lista.length}</div><div class="l">candidatas à oportunidade${doMes.length?` (${Math.round(lista.length/doMes.length*100)}% dos SOS)`:''}</div></div>
+    <div class="kpi"><div class="v" style="color:var(--bad)">${nF}</div><div class="l">com indício forte</div></div>
+    <div class="kpi"><div class="v">${lista.filter(x=>sobSit(x.r.id)==='pend').length}</div><div class="l">pendentes de análise</div></div>
+  </div>
+  <div class="sob-chips" role="group" aria-label="Filtrar por tema"><button type="button" class="chip${sob.tema?'':' on'}" data-sbt="">Todos os temas (${baseTema.length})</button>${Object.entries(cT).sort((a,b)=>b[1]-a[1]).map(([t,n])=>`<button type="button" class="chip${sob.tema===t?' on':''}" data-sbt="${esc(t)}">${esc(t)} (${n})</button>`).join('')}</div>
+  <div class="small">A triagem é automática, por palavras e pelo checklist: serve para separar o que merece leitura. Os trechos que motivaram a marcação ficam destacados. Quem decide se é oportunidade é a análise técnica.</div>
+  <div class="sob-list">${itens||'<div class="panel empty">Nenhuma observação com esses filtros.</div>'}</div>
+  ${lista.length>sob.n?`<div><button class="btn ghost" type="button" id="sbMore">Mostrar mais (${lista.length-sob.n} restantes)</button></div>`:''}`;
+  const rr=()=>renderSob();
+  $('#sbMes').onchange=e=>{sob.mes=e.target.value;sob.n=50;rr()};
+  $('#sbLider').onchange=e=>{sob.lider=e.target.value;sob.n=50;rr()};
+  $('#sbForca').onchange=e=>{sob.forca=e.target.value;sob.n=50;rr()};
+  $('#sbSit').onchange=e=>{sob.sit=e.target.value;sob.n=50;rr()};
+  $('#sbQ').oninput=e=>{sob.q=e.target.value;sob.n=50;clearTimeout(renderSob.t);renderSob.t=setTimeout(()=>{rr();const q=$('#sbQ');q&&(q.focus(),q.setSelectionRange(q.value.length,q.value.length))},300)};
+  $('#sbClr').onclick=()=>{Object.assign(sob,{mes:null,lider:'',forca:'',sit:'pend',tema:'',q:'',n:50});rr()};
+  box.querySelectorAll('[data-sbt]').forEach(b=>b.onclick=()=>{sob.tema=b.dataset.sbt;sob.n=50;rr()});
+  const mo=$('#sbMore');if(mo)mo.onclick=()=>{sob.n+=50;rr()};
+  box.querySelectorAll('[data-sbst]').forEach(s=>s.onchange=()=>{sobSet(s.dataset.sbst,{st:s.value});rr()});
+  box.querySelectorAll('[data-sbnota]').forEach(i=>i.onchange=()=>{sobSet(i.dataset.sbnota,{nota:i.value.trim()});rr()});
+  const lg=$('#sbLogin');if(lg)lg.onclick=()=>{M.after=()=>renderSob();openLogin()};
+  const sv=$('#sbSave');if(sv)sv.onclick=async()=>{
+    sv.disabled=true;sv.textContent='Publicando…';
+    const r=await publishKind('sosrev');
+    if(r.ok){sob.dirty=false;renderSob()}else{renderSob();const m=$('#sbMsg');if(m){m.hidden=false;m.className='msg err';m.textContent=r.msg}}
+  };
+  $('#sbXls').onclick=()=>{
+    const head=['ID do SOS','Data','Líder','Área e máquina','Turno','Atividade','Força','Temas','Por que apareceu','Atos seguros (N)','Atos inseguros (O)','Experiência (W)','Checklist com NÃO','Situação','Minha análise'];
+    const rows=lista.map(x=>{const r=x.r,rv=rev[r.id]||{};return[r.id,fdate(r.data),r.lider,r.area,r.turno,r.ativ,x.t.forca,x.t.temas.join('; '),x.t.motivos.join('; '),r.n,r.o,r.w,(r.ck||[]).map((v,i)=>norm(v)==='nao'?SOB_CK[i]:'').filter(Boolean).join('; '),SOB_SIT[rv.st||'pend'],rv.nota||'']});
+    const ws=XLSX.utils.aoa_to_sheet([head,...rows]);ws['!cols']=[8,11,24,18,9,24,9,26,40,50,50,50,30,12,40].map(w=>({wch:w}));
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Oportunidades');XLSX.writeFile(wb,'Oportunidades SOS '+(sob.mes||'todos')+'.xlsx');
+  };
+}
 function route(){
-  const k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':'home';
-  $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';
+  let k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':location.hash==='#oportunidades-sos'?'sob':location.hash==='#atualizar'?'up':'home';
+  if(k==='up'){let sem=false;try{sem=M.mode==='repo'&&!M.token}catch(e){}if(sem){k='home';setTimeout(()=>{M.after=null;openLogin()},0)}}
+  $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';$('#viewSob').hidden=k!=='sob';$('#viewUp').hidden=k!=='up';
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas'},after:null};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas',sosrev:'sosobs'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -1710,22 +1911,20 @@ function apiErr(c){
   if(c===403||c===404)return'O token não tem permissão de escrita neste repositório, ou o repositório/branch do config.json está errado.';
   return'O GitHub recusou a publicação (código '+c+').';
 }
-const openUp=()=>{$('#upModal').hidden=false;setStatus('')};
-const closeUp=()=>{$('#upModal').hidden=true};
+const openUp=()=>{setStatus('');if(location.hash!=='#atualizar')location.hash='#atualizar';else route()};
+const closeUp=()=>{location.hash='#home'};
 M.after=null;
 $('#lockBtn').onclick=()=>{ if(M.mode!=='repo'||M.token)openUp();else{M.after=null;openLogin()} };
-$('#upClose').onclick=closeUp;
-$('#upModal').addEventListener('click',e=>{if(e.target.id==='upModal')closeUp()});
 $('#upLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos()};
 $('#lgCancel').onclick=closeLogin;
 $('#loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')closeLogin()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#loginModal').hidden)closeLogin();else if(!$('#metaModal').hidden)$('#metaModal').hidden=true;else if(!$('#upModal').hidden)closeUp()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#loginModal').hidden)closeLogin();else if(!$('#metaModal').hidden)$('#metaModal').hidden=true;}});
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const ok=$('#lgOk'),msg=$('#lgMsg');ok.disabled=true;ok.textContent='Entrando…';msg.hidden=true;
   try{
     M.token=await unlockToken($('#lgUser').value,$('#lgPass').value);
-    closeLogin();renderLock();render();renderSos();const fn=M.after;M.after=null;(fn||openUp)();
+    closeLogin();renderLock();render();renderSos();renderSob();const fn=M.after;M.after=null;(fn||openUp)();
   }catch(err){
     await new Promise(r=>setTimeout(r,700));
     msg.textContent='Usuário ou senha incorretos.';msg.hidden=false;$('#lgPass').select();
@@ -1741,7 +1940,7 @@ async function loadRepoData(){
 const SS='hubgpar.vk';
 function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
 async function enterHub(key){
-  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderNomesInfo();renderCA();
+  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderSob();renderNomesInfo();renderCA();
 }
 $('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -1766,9 +1965,9 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.areas=(await dbGet('areas'))||null;store.actions=(await dbGet('actions'))||null;
+    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.areas=(await dbGet('areas'))||null;store.sosrev=(await dbGet('sosrev'))||null;store.actions=(await dbGet('actions'))||null;
   }
-  renderLock();build();render();renderSos();renderNomesInfo();renderCA();
+  renderLock();build();render();renderSos();renderSob();renderNomesInfo();renderCA();
 })();
 })();
 </script>
