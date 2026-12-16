@@ -188,6 +188,7 @@ td.num{white-space:nowrap}
 tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}
 tr.sub td{background:var(--bg);padding:10px 14px}
 #caPng{flex:none;width:auto;align-self:flex-start}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
+button.kpi.sel{outline:3px solid var(--azul);outline-offset:-3px}
 tr.subr td{background:color-mix(in srgb,var(--laranja) 9%,var(--surface));font-size:13px}
 tr.subr td:first-child{box-shadow:inset 5px 0 0 var(--laranja)}
 tr.subr.last td{border-bottom:3px solid var(--laranja)}
@@ -735,7 +736,7 @@ function build(){
     if(!i)semInfo++;
     e.risco=(i&&i.risco)||'Não classificado';
     e.local=(i&&i.local)||e.local||'(sem local)';
-    e.noInfo=!i;
+    e.noInfo=!i;e.aprov=i?i.aprovacao:null;e.relatada=i?i.relatada:null;
   }
   const gerais=store.actions.data.filter(a=>!linkedIds.has(a.id)&&!exclAct.has(a.id)).map(a=>({...actState(a,today),origem:'csv'}));
   const allActs=[];
@@ -756,7 +757,8 @@ const f0=v=>v==null?'–':String(Math.round(v));
 const f1=v=>v==null?'–':(Math.round(v*10)/10).toString().replace('.',',');
 
 /* ---------- UI ---------- */
-const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:'',ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
+const ANO0=()=>new Date().getFullYear()+'-01-01';
+const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:ANO0(),ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
 const PS=100;
 const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],concluido:['Concluído','p-ok']};
 const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'||a==='Agendado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
@@ -805,20 +807,17 @@ function renderMeta(){
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
 }
-const BASE_F=()=>({tipo:'',local:'',relPor:'',risco:'',estado:'',q:'',de:'',ate:''});
+const BASE_F=()=>({tipo:'',local:'',relPor:'',risco:'',estado:'',q:'',de:ANO0(),ate:''});
 const BASE_A=()=>({estado:'',fonte:'',q:'',tipoVinc:'',ids:null});
 function go(key){
   const D={
     'ev-aberto':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'aberto'};ui.sort.relatos=['idade',-1]},
     'ev-sem':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'sem-acao'};ui.sort.relatos=['idade',-1]},
     'ev-conc':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'concluido'};ui.sort.relatos=['ref',-1]},
-    'ac-atr':()=>{ui.tab='acoes';ui.af={...BASE_A(),estado:'atrasadas'};ui.sort.acoes=['atraso',-1]},
-    'ac-ger':()=>{ui.tab='acoes';ui.af={...BASE_A(),estado:'abertas',tipoVinc:'ger'};ui.sort.acoes=['idade',-1]},
     'd-all':()=>{ui.tab='relatos'},
     'd-aberto':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'aberto'}},
     'd-sem':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'sem-acao'}},
-    'd-conc':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'concluido'};ui.sort.relatos=['ref',-1]},
-    'd-acoes':()=>{ui.tab='acoes';ui.af={...BASE_A(),ids:new Set(filterEvents(ui.f).flatMap(e=>e.acts.map(a=>a.id)))};ui.sort.acoes=['idade',-1]}
+    'd-conc':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'concluido'};ui.sort.relatos=['ref',-1]}
   };
   (D[key]||(()=>{}))();
   ui.page.relatos=0;ui.page.acoes=0;
@@ -844,15 +843,16 @@ function render(){
   const cl=E.filter(e=>e.estado==='concluido');
   const tempos=cl.map(e=>e.tempo).filter(v=>v!=null);
     c.innerHTML=`${m.needsReup?'<div class="msg">Para separar os incidentes (eventos com impacto) dos relatos, envie de novo a planilha de eventos e a de risco pelo cadeado.</div>':''}${m.nInc?`<div class="small" style="margin-bottom:8px">${m.nInc} incidentes (eventos com impacto: PSIF, acidentes, NCI) ficam fora desta página. Eles aparecem no Controle de ações.</div>`:''}
-  <div class="kpis">
+  <div class="kpis"${ui.tab==='conc'?' hidden':''}>
     <button type="button" data-go="ev-aberto" class="kpi ${E.filter(e=>e.estado==='aberto').length?'bad':'ok'}"><div class="v">${E.filter(e=>e.estado==='aberto').length}</div><div class="l">relatos com ação ainda aberta</div></button>
     <button type="button" data-go="ev-sem" class="kpi warn"><div class="v">${E.filter(e=>e.estado==='sem-acao').length}</div><div class="l">relatos sem nenhuma ação criada (de ${E.length} no filtro)</div></button>
     <button type="button" data-go="ev-conc" class="kpi"><div class="v">${f0(avg(tempos))} d</div><div class="l">tempo médio até concluir um relato (mediana ${f0(med(tempos))} d, n=${tempos.length})</div></button>
   </div>
-  <div class="tabs" role="tablist">${[['relatos','Relatos'],['acoes','Ações'],['resumo','Dashboard'],['graficos','Gráficos'],['vinculo','Vínculo dos arquivos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
+  <div class="tabs" role="tablist">${[['relatos','Relatos'],['conc','Concluídos'],['resumo','Dashboard'],['graficos','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
   <div id="tabbody"></div>`;
   c.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;render()});
-  ({relatos:tabRelatos,acoes:tabAcoes,resumo:tabResumo,graficos:tabGraficos,vinculo:tabVinculo})[ui.tab]();
+  if(!['relatos','conc','resumo','graficos'].includes(ui.tab))ui.tab='relatos';
+  ({relatos:tabRelatos,conc:tabConc,resumo:tabResumo,graficos:tabGraficos})[ui.tab]();
   bindKpis();
 }
 
@@ -962,7 +962,6 @@ function tabResumo(){
    <button type="button" data-go="d-sem" class="kpi warn"><div class="v">${E.filter(e=>e.estado==='sem-acao').length}</div><div class="l">sem ação criada</div></button>
    <button type="button" data-go="d-conc" class="kpi ok"><div class="v">${cl.length}</div><div class="l">concluídos</div></button>
    <button type="button" data-go="d-conc" class="kpi"><div class="v">${f0(avg(tm))} d</div><div class="l">tempo médio até concluir (mediana ${f0(med(tm))} d, n=${tm.length})</div></button>
-   <button type="button" data-go="d-acoes" class="kpi"><div class="v">${new Set(E.flatMap(e=>e.acts.map(a=>a.id))).size}</div><div class="l">ações ligadas a estes relatos</div></button>
   </div>
   <div class="grid2">
    <div class="panel"><h2>Idade dos relatos não concluídos</h2>${bars(aging,true)}<p class="small">Dias desde a data do evento até hoje. Inclui relatos sem ação.</p></div>
@@ -973,6 +972,43 @@ function tabResumo(){
   bindFilters('relatos',ui.f);bindReset();
 }
 
+const dayOf=t=>t==null?null:Math.floor(t/DAY)*DAY;
+const prevBiz=d=>{d-=DAY;while([0,6].includes(new Date(d).getUTCDay()))d-=DAY;return d};
+const todayISO=()=>new Date(model.today).toISOString().slice(0,10);
+ui.cv={dia:'',lista:'dia'};
+function tabConc(){
+  const m=model,cv=ui.cv;if(!cv.dia)cv.dia=todayISO();
+  const D=dUTC(cv.dia),P=prevBiz(D),sd=new Date(P).getUTCDay(),wd=['dom','seg','ter','qua','qui','sex','sáb'][sd];
+  const Ev=m.events;
+  const L={
+    dia:{t:`Concluídos em ${fdate(D)}`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===D),k:'conc'},
+    cp:{t:`Concluídos no dia anterior (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===P),k:'conc'},
+    ap:{t:`Avaliados no dia anterior (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.aprov!=null&&dayOf(e.aprov)===P),k:'aprov'},
+    as:{t:`Avaliados no dia anterior que ficaram sem ação (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.aprov!=null&&dayOf(e.aprov)===P&&e.estado==='sem-acao'),k:'aprov'},
+    pe:{t:`Pendentes sem classificação em ${fdate(D)}`,r:Ev.filter(e=>!e.noInfo&&dayOf(e.relatada??e.data)<=D&&(e.aprov==null||dayOf(e.aprov)>D)),k:'data'}
+  };
+  if(!L[cv.lista])cv.lista='dia';
+  const cur=L[cv.lista],rows=[...cur.r].sort((a,b)=>(b[{conc:'conc',aprov:'aprov',data:'data'}[cur.k]]||0)-(a[{conc:'conc',aprov:'aprov',data:'data'}[cur.k]]||0));
+  const card=(k,v,l,cls)=>`<button type="button" class="kpi ${cls||''}${cv.lista===k?' sel':''}" data-cv="${k}" aria-pressed="${cv.lista===k}"><div class="v">${v}</div><div class="l">${l}</div></button>`;
+  const semInfo=!m.temInfo;
+  $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
+  <div class="filters"><label>Dia<input type="date" id="cvDia" value="${esc(cv.dia)}" max="${esc(todayISO())}"></label><button class="btn ghost" type="button" id="cvHoje" title="Escolhe ontem">Dia (-1)</button>
+   <div class="small">Os cards mostram o dia útil anterior ao dia escolhido (${wd} ${fdate(P)}). Clique num card para ver a lista.</div></div>
+  ${semInfo?'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e pendentes: a data de avaliação vem da coluna "Data de aprovação" dela.</div>':''}
+  <div class="kpis">
+   ${card('cp',L.cp.r.length,'relatos concluídos no dia anterior','ok')}
+   ${card('ap',L.ap.r.length,'relatos avaliados (classificados) no dia anterior')}
+   ${card('as',L.as.r.length,`dos avaliados ficaram sem ação (${L.ap.r.length?Math.round(L.as.r.length/L.ap.r.length*100):0}%)`,'warn')}
+   ${card('pe',L.pe.r.length,`relatos pendentes sem classificação em ${fdate(D)}`,L.pe.r.length?'bad':'ok')}
+  </div>
+  <div class="row" style="justify-content:space-between"><h3 style="margin:0">${cur.t}: ${rows.length}</h3>${cv.lista!=='dia'?`<button class="btn ghost" type="button" data-cv="dia">Ver concluídos em ${fdate(D)}</button>`:''}</div>
+  <div class="tw"><table><thead><tr><th>Data do evento</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Avaliado em</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
+  ${rows.slice(0,300).map(e=>{const [l,c]=estLabel[e.estado];return`<tr><td class="num">${fdate(e.data)}</td><td class="num">${esc(e.ev)}</td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo||e.relato||'')}</td><td>${esc(e.local)}</td><td>${esc(e.relatadoPor||'')}</td><td class="num">${fdate(dayOf(e.aprov))}</td><td class="num">${e.estado==='concluido'?fdate(dayOf(e.conc)):'–'}</td><td><span class="pill ${c}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="9" class="small">Nenhum relato nesta lista.</td></tr>'}
+  </tbody></table></div>${rows.length>300?`<div class="small">Mostrando 300 de ${rows.length}.</div>`:''}</div>`;
+  $('#cvDia').onchange=e=>{if(e.target.value){cv.dia=e.target.value;render()}};
+  $('#cvHoje').onclick=()=>{cv.dia=new Date(model.today-DAY).toISOString().slice(0,10);render()};
+  document.querySelectorAll('#tabbody [data-cv]').forEach(b=>b.onclick=()=>{cv.lista=b.dataset.cv;render()});
+}
 function tabVinculo(){
   const m=model;
   const noDate=m.events.filter(e=>e.semData).length;
@@ -998,7 +1034,7 @@ function tabVinculo(){
 }
 
 /* ---------- Gráficos (estilo painel BI, com filtro cruzado por clique) ---------- */
-const G0=()=>({local:'',relPor:'',q:'',de:'2026-01-01',ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
+const G0=()=>({local:'',relPor:'',q:'',de:ANO0(),ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
 ui.g=G0();
 const dk=e=>e.depto||'(sem departamento)';
 const rk=a=>a.resp||'(sem responsável)';
