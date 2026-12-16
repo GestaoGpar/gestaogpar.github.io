@@ -965,31 +965,35 @@ function tabConc(){
   const D=dUTC(cv.dia),wd=['dom','seg','ter','qua','qui','sex','sáb'][new Date(D).getUTCDay()];
   const Ev=m.events,abD=e=>dayOf(e.relatada??e.data)===D;
   const aberto=Ev.filter(abD);
+  const D2=D-DAY,aberto2=Ev.filter(e=>dayOf(e.relatada??e.data)===D2),wd2=['dom','seg','ter','qua','qui','sex','sáb'][new Date(D2).getUTCDay()];
   const L={
     ab:{t:`Relatos abertos em ${fdate(D)}`,r:aberto},
     co:{t:`Relatos concluídos em ${fdate(D)}`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===D)},
-    av:{t:`Relatos abertos em ${fdate(D)} que já foram avaliados`,r:aberto.filter(e=>e.aprov!=null)},
-    sa:{t:`Relatos abertos em ${fdate(D)} que ficaram sem ação`,r:aberto.filter(e=>e.estado==='sem-acao')},
-    sc:{t:`Relatos abertos em ${fdate(D)} sem classificação`,r:aberto.filter(e=>!e.noInfo&&e.aprov==null)}
+    av:{t:`Relatos abertos em ${fdate(D2)} que já foram avaliados`,r:aberto2.filter(e=>e.risco!=='Não classificado')},
+    sa:{t:`Relatos abertos em ${fdate(D2)} que ficaram sem ação`,r:aberto2.filter(e=>e.estado==='sem-acao')},
+    sc:{t:`Relatos abertos em ${fdate(D2)} sem classificação`,r:aberto2.filter(e=>e.risco==='Não classificado')}
   };
   if(!L[cv.lista])cv.lista='ab';
   const cur=L[cv.lista],rows=[...cur.r].sort((a,b)=>(b.relatada??b.data??0)-(a.relatada??a.data??0));
-  const pc=n=>aberto.length?` (${Math.round(n/aberto.length*100)}%)`:'';
+  const pc=n=>aberto2.length?` (${Math.round(n/aberto2.length*100)}%)`:'';
   const card=(k,v,l,cls,ex)=>`<button type="button" class="kpi ${cls||''}${cv.lista===k?' sel':''}" data-cv="${k}" aria-pressed="${cv.lista===k}"><div class="v">${v}</div><div class="l">${l}${ex||''}</div></button>`;
   $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
   <div class="filters"><label>Dia<input type="date" id="cvDia" value="${esc(cv.dia)}" max="${esc(todayISO())}"></label><button class="btn ghost" type="button" id="cvHoje" title="Escolhe ontem">Dia (-1)</button>
-   <div class="small">Dia analisado: ${wd} ${fdate(D)}. "Abertos" são os relatos com data de relato neste dia. Clique num card para ver a lista.</div></div>
-  ${m.temInfo?'':'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e sem classificação: a avaliação vem da coluna "Data de aprovação" dela.</div>'}
+   <div class="small">Dia analisado: ${wd} ${fdate(D)}. "Abertos" são os relatos com data de relato neste dia. Na 2ª linha o acompanhamento é do dia anterior a ele (${wd2} ${fdate(D2)}): quantos desses relatos a equipe já avaliou. Clique num card para ver a lista.</div></div>
+  ${m.temInfo?'':'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e sem classificação: o risco (Alta, Médio, Baixo) vem da coluna "Actual Gravidade" dela.</div>'}
   <div class="kpis">
    ${card('ab',L.ab.r.length,'relatos abertos no dia')}
    ${card('co',L.co.r.length,'relatos concluídos no dia','ok')}
-   ${card('av',L.av.r.length,'relatos avaliados (dos abertos no dia)','',pc(L.av.r.length))}
-   ${card('sa',L.sa.r.length,'relatos que ficaram sem ações (dos abertos no dia)','warn',pc(L.sa.r.length))}
-   ${card('sc',L.sc.r.length,'relatos sem classificação (dos abertos no dia)',L.sc.r.length?'bad':'ok',pc(L.sc.r.length))}
+   </div>
+   <div class="small"><b>Relatos abertos em ${wd2} ${fdate(D2)}</b> (${aberto2.length}): acompanhamento de avaliação</div>
+   <div class="kpis">
+   ${card('av',L.av.r.length,'relatos avaliados','',pc(L.av.r.length))}
+   ${card('sa',L.sa.r.length,'relatos que ficaram sem ações','warn',pc(L.sa.r.length))}
+   ${card('sc',L.sc.r.length,'relatos sem classificação',L.sc.r.length?'bad':'ok',pc(L.sc.r.length))}
   </div>
   <h3 style="margin:0">${cur.t}: ${rows.length}</h3>
-  <div class="tw"><table><thead><tr><th>Data do relato</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Avaliado em</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
-  ${rows.slice(0,300).map(e=>{const [l,c]=estLabel[e.estado];return`<tr><td class="num">${fdate(dayOf(e.relatada??e.data))}</td><td class="num">${esc(e.ev)}</td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo||e.relato||'')}</td><td>${esc(e.local)}</td><td>${esc(e.relatadoPor||'')}</td><td class="num">${fdate(dayOf(e.aprov))}</td><td class="num">${e.estado==='concluido'?fdate(dayOf(e.conc)):'–'}</td><td><span class="pill ${c}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="9" class="small">Nenhum relato nesta lista.</td></tr>'}
+  <div class="tw"><table><thead><tr><th>Data do relato</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Risco</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
+  ${rows.slice(0,300).map(e=>{const [l,c]=estLabel[e.estado];return`<tr><td class="num">${fdate(dayOf(e.relatada??e.data))}</td><td class="num">${esc(e.ev)}</td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo||e.relato||'')}</td><td>${esc(e.local)}</td><td>${esc(e.relatadoPor||'')}</td><td>${riskPill(e.risco)}</td><td class="num">${e.estado==='concluido'?fdate(dayOf(e.conc)):'–'}</td><td><span class="pill ${c}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="9" class="small">Nenhum relato nesta lista.</td></tr>'}
   </tbody></table></div>${rows.length>300?`<div class="small">Mostrando 300 de ${rows.length}.</div>`:''}</div>`;
   $('#cvDia').onchange=e=>{if(e.target.value){cv.dia=e.target.value;render()}};
   $('#cvHoje').onclick=()=>{cv.dia=ontemISO();render()};
