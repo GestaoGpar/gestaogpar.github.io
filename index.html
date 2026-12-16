@@ -189,7 +189,9 @@ tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8
 tr.sub td{background:var(--bg);padding:10px 14px}
 #caPng{flex:none;width:auto;align-self:flex-start}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
 button.kpi.sel{outline:3px solid var(--azul);outline-offset:-3px}
-a.evlink{color:var(--azul);font-weight:600;text-decoration:underline}
+a.evlink{color:#0A6CB3;font-weight:600;text-decoration:underline;text-decoration-color:var(--laranja);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer}
+a.evlink:hover,a.evlink:focus-visible{color:#003B4A;text-decoration-color:var(--azul);outline:none}
+a.evlink::after{content:" \2192";text-decoration:none;display:inline-block}
 tr.subr td{background:color-mix(in srgb,var(--laranja) 9%,var(--surface));font-size:13px}
 tr.subr td:first-child{box-shadow:inset 5px 0 0 var(--laranja)}
 tr.subr.last td{border-bottom:3px solid var(--laranja)}
@@ -737,6 +739,7 @@ function build(){
     if(!i)semInfo++;
     e.risco=(i&&i.risco)||'Não classificado';
     e.local=(i&&i.local)||e.local||'(sem local)';
+    if(i&&i.titulo){e.areaEsp=e.titulo;e.titulo=i.titulo}
     e.noInfo=!i;e.aprov=i?i.aprovacao:null;e.relatada=i?i.relatada:null;
   }
   const gerais=store.actions.data.filter(a=>!linkedIds.has(a.id)&&!exclAct.has(a.id)).map(a=>({...actState(a,today),origem:'csv'}));
@@ -849,7 +852,7 @@ function render(){
     <button type="button" data-go="ev-sem" class="kpi warn"><div class="v">${E.filter(e=>e.estado==='sem-acao').length}</div><div class="l">relatos sem nenhuma ação criada (de ${E.length} no filtro)</div></button>
     <button type="button" data-go="ev-conc" class="kpi"><div class="v">${f0(avg(tempos))} d</div><div class="l">tempo médio até concluir um relato (mediana ${f0(med(tempos))} d, n=${tempos.length})</div></button>
   </div>
-  <div class="tabs" role="tablist">${[['relatos','Relatos'],['conc','Concluídos'],['resumo','Dashboard'],['graficos','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
+  <div class="tabs" role="tablist">${[['relatos','Relatos'],['conc','Dia anterior'],['resumo','Dashboard'],['graficos','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" data-tab="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('')}</div>
   <div id="tabbody"></div>`;
   c.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ui.tab=b.dataset.tab;render()});
   if(!['relatos','conc','resumo','graficos'].includes(ui.tab))ui.tab='relatos';
@@ -921,26 +924,6 @@ function evDetail(e){
   return who+`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(e.relato).slice(0,2000)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
 }
 
-function tabAcoes(){
-  const m=model,f=ui.af;
-  let rows=m.acts.filter(a=>(!f.ids||f.ids.has(a.id))&&(!f.estado||(f.estado==='abertas'?!a.fechada:f.estado==='atrasadas'?(!a.fechada&&a.atraso>0):a.stx===f.estado))&&(!f.fonte||a.fonte===f.fonte)&&(!f.tipoVinc||(f.tipoVinc==='rel'?a.evs.length>0:a.evs.length===0))&&(!f.q||norm(a.nome+' '+a.id+' '+a.resp+' '+a.evs.map(e=>e.ev).join(' ')).includes(norm(f.q))));
-  rows=rows.map(a=>({...a,ref:a.fechada?a.tempo:a.idade,nEv:a.evs.length}));
-  sortRows(rows,'acoes');
-  const view=rows.slice(ui.page.acoes*PS,(ui.page.acoes+1)*PS);
-  $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:10px">
-  ${f.ids?`<div class="msg">Mostrando as ações dos relatos do filtro do Dashboard. <button class="btn ghost" type="button" id="rmIds">Mostrar todas</button></div>`:''}
-  <div class="filters">
-   <label>Situação<select data-f="estado"><option value="">Todas</option><option value="abertas"${f.estado==='abertas'?' selected':''}>Abertas</option><option value="atrasadas"${f.estado==='atrasadas'?' selected':''}>Abertas e atrasadas</option>${['Completo','Em andamento','Atrasado','Não iniciado','Abandonado'].map(s=>`<option${f.estado===s?' selected':''}>${s}</option>`).join('')}</select></label>
-   <label>Origem<select data-f="fonte">${opts(uniq(m.acts.map(a=>a.fonte)),f.fonte)}</select></label>
-   <label>Vínculo<select data-f="tipoVinc"><option value="">Todas</option><option value="rel"${f.tipoVinc==='rel'?' selected':''}>Ligadas a relato</option><option value="ger"${f.tipoVinc==='ger'?' selected':''}>Gerais (sem relato)</option></select></label>
-   <label>Buscar<input type="search" data-f="q" value="${esc(f.q)}" placeholder="ação, ID, responsável"></label>
-  </div>
-  <div class="tw"><table><thead><tr>${th('acoes','id','ID')}${th('acoes','nome','Ação')}${th('acoes','fonte','Origem')}${th('acoes','resp','Responsável')}${th('acoes','status','Status')}${th('acoes','inicio','Início')}${th('acoes','prazoVig','Prazo vigente')}${th('acoes','conclusao','Concluída em')}${th('acoes','ref','Dias (aberta ou até concluir)','r')}${th('acoes','atraso','Atraso (d)','r')}${th('acoes','nEv','Relatos','r')}</tr></thead><tbody>
-  ${view.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.fonte)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.ref==null?'–':a.ref}</td><td class="r num">${a.atraso||''}</td><td class="r num">${a.nEv||''}</td></tr>`).join('')||'<tr><td colspan="11" class="empty">Nada com esses filtros.</td></tr>'}
-  </tbody></table></div>${pager('acoes',rows.length)}</div>`;
-  bindFilters('acoes',f);bindSort('acoes');bindPager('acoes');
-  const rm=$('#rmIds');if(rm)rm.onclick=()=>{ui.af.ids=null;ui.page.acoes=0;render()};
-}
 
 function bars(items,bad){const mx=Math.max(1,...items.map(i=>i[1]));return`<div class="bars">${items.map(([l,v,x])=>`<div class="bar ${bad?'bad':''}"><span>${esc(l)}</span><i style="width:${(v/mx)*100}%"></i><span class="num">${x??v}</span></div>`).join('')}</div>`}
 function tabResumo(){
@@ -974,64 +957,43 @@ function tabResumo(){
 }
 
 const dayOf=t=>t==null?null:Math.floor(t/DAY)*DAY;
-const prevBiz=d=>{d-=DAY;while([0,6].includes(new Date(d).getUTCDay()))d-=DAY;return d};
 const todayISO=()=>new Date(model.today).toISOString().slice(0,10);
-ui.cv={dia:'',lista:'dia'};
+ui.cv={dia:'',lista:'ab'};
+const ontemISO=()=>new Date(model.today-DAY).toISOString().slice(0,10);
 function tabConc(){
-  const m=model,cv=ui.cv;if(!cv.dia)cv.dia=todayISO();
-  const D=dUTC(cv.dia),P=prevBiz(D),sd=new Date(P).getUTCDay(),wd=['dom','seg','ter','qua','qui','sex','sáb'][sd];
-  const Ev=m.events;
+  const m=model,cv=ui.cv;if(!cv.dia)cv.dia=ontemISO();
+  const D=dUTC(cv.dia),wd=['dom','seg','ter','qua','qui','sex','sáb'][new Date(D).getUTCDay()];
+  const Ev=m.events,abD=e=>dayOf(e.relatada??e.data)===D;
+  const aberto=Ev.filter(abD);
   const L={
-    dia:{t:`Concluídos em ${fdate(D)}`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===D),k:'conc'},
-    cp:{t:`Concluídos no dia anterior (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===P),k:'conc'},
-    ap:{t:`Avaliados no dia anterior (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.aprov!=null&&dayOf(e.aprov)===P),k:'aprov'},
-    as:{t:`Avaliados no dia anterior que ficaram sem ação (${wd} ${fdate(P)})`,r:Ev.filter(e=>e.aprov!=null&&dayOf(e.aprov)===P&&e.estado==='sem-acao'),k:'aprov'},
-    pe:{t:`Pendentes sem classificação em ${fdate(D)}`,r:Ev.filter(e=>!e.noInfo&&dayOf(e.relatada??e.data)<=D&&(e.aprov==null||dayOf(e.aprov)>D)),k:'data'}
+    ab:{t:`Relatos abertos em ${fdate(D)}`,r:aberto},
+    co:{t:`Relatos concluídos em ${fdate(D)}`,r:Ev.filter(e=>e.estado==='concluido'&&dayOf(e.conc)===D)},
+    av:{t:`Relatos abertos em ${fdate(D)} que já foram avaliados`,r:aberto.filter(e=>e.aprov!=null)},
+    sa:{t:`Relatos abertos em ${fdate(D)} que ficaram sem ação`,r:aberto.filter(e=>e.estado==='sem-acao')},
+    sc:{t:`Relatos abertos em ${fdate(D)} sem classificação`,r:aberto.filter(e=>!e.noInfo&&e.aprov==null)}
   };
-  if(!L[cv.lista])cv.lista='dia';
-  const cur=L[cv.lista],rows=[...cur.r].sort((a,b)=>(b[{conc:'conc',aprov:'aprov',data:'data'}[cur.k]]||0)-(a[{conc:'conc',aprov:'aprov',data:'data'}[cur.k]]||0));
-  const card=(k,v,l,cls)=>`<button type="button" class="kpi ${cls||''}${cv.lista===k?' sel':''}" data-cv="${k}" aria-pressed="${cv.lista===k}"><div class="v">${v}</div><div class="l">${l}</div></button>`;
-  const semInfo=!m.temInfo;
+  if(!L[cv.lista])cv.lista='ab';
+  const cur=L[cv.lista],rows=[...cur.r].sort((a,b)=>(b.relatada??b.data??0)-(a.relatada??a.data??0));
+  const pc=n=>aberto.length?` (${Math.round(n/aberto.length*100)}%)`:'';
+  const card=(k,v,l,cls,ex)=>`<button type="button" class="kpi ${cls||''}${cv.lista===k?' sel':''}" data-cv="${k}" aria-pressed="${cv.lista===k}"><div class="v">${v}</div><div class="l">${l}${ex||''}</div></button>`;
   $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:12px">
   <div class="filters"><label>Dia<input type="date" id="cvDia" value="${esc(cv.dia)}" max="${esc(todayISO())}"></label><button class="btn ghost" type="button" id="cvHoje" title="Escolhe ontem">Dia (-1)</button>
-   <div class="small">Os cards mostram o dia útil anterior ao dia escolhido (${wd} ${fdate(P)}). Clique num card para ver a lista.</div></div>
-  ${semInfo?'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e pendentes: a data de avaliação vem da coluna "Data de aprovação" dela.</div>':''}
+   <div class="small">Dia analisado: ${wd} ${fdate(D)}. "Abertos" são os relatos com data de relato neste dia. Clique num card para ver a lista.</div></div>
+  ${m.temInfo?'':'<div class="msg">Envie a planilha de risco (3º arquivo) para ver avaliados e sem classificação: a avaliação vem da coluna "Data de aprovação" dela.</div>'}
   <div class="kpis">
-   ${card('cp',L.cp.r.length,'relatos concluídos no dia anterior','ok')}
-   ${card('ap',L.ap.r.length,'relatos avaliados (classificados) no dia anterior')}
-   ${card('as',L.as.r.length,`dos avaliados ficaram sem ação (${L.ap.r.length?Math.round(L.as.r.length/L.ap.r.length*100):0}%)`,'warn')}
-   ${card('pe',L.pe.r.length,`relatos pendentes sem classificação em ${fdate(D)}`,L.pe.r.length?'bad':'ok')}
+   ${card('ab',L.ab.r.length,'relatos abertos no dia')}
+   ${card('co',L.co.r.length,'relatos concluídos no dia','ok')}
+   ${card('av',L.av.r.length,'relatos avaliados (dos abertos no dia)','',pc(L.av.r.length))}
+   ${card('sa',L.sa.r.length,'relatos que ficaram sem ações (dos abertos no dia)','warn',pc(L.sa.r.length))}
+   ${card('sc',L.sc.r.length,'relatos sem classificação (dos abertos no dia)',L.sc.r.length?'bad':'ok',pc(L.sc.r.length))}
   </div>
-  <div class="row" style="justify-content:space-between"><h3 style="margin:0">${cur.t}: ${rows.length}</h3>${cv.lista!=='dia'?`<button class="btn ghost" type="button" data-cv="dia">Ver concluídos em ${fdate(D)}</button>`:''}</div>
-  <div class="tw"><table><thead><tr><th>Data do evento</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Avaliado em</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
-  ${rows.slice(0,300).map(e=>{const [l,c]=estLabel[e.estado];return`<tr><td class="num">${fdate(e.data)}</td><td class="num">${esc(e.ev)}</td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo||e.relato||'')}</td><td>${esc(e.local)}</td><td>${esc(e.relatadoPor||'')}</td><td class="num">${fdate(dayOf(e.aprov))}</td><td class="num">${e.estado==='concluido'?fdate(dayOf(e.conc)):'–'}</td><td><span class="pill ${c}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="9" class="small">Nenhum relato nesta lista.</td></tr>'}
+  <h3 style="margin:0">${cur.t}: ${rows.length}</h3>
+  <div class="tw"><table><thead><tr><th>Data do relato</th><th>ID do evento</th><th>Tipo</th><th>Título</th><th>Local</th><th>Relatado por</th><th>Avaliado em</th><th>Concluído em</th><th>Situação</th></tr></thead><tbody>
+  ${rows.slice(0,300).map(e=>{const [l,c]=estLabel[e.estado];return`<tr><td class="num">${fdate(dayOf(e.relatada??e.data))}</td><td class="num">${esc(e.ev)}</td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo||e.relato||'')}</td><td>${esc(e.local)}</td><td>${esc(e.relatadoPor||'')}</td><td class="num">${fdate(dayOf(e.aprov))}</td><td class="num">${e.estado==='concluido'?fdate(dayOf(e.conc)):'–'}</td><td><span class="pill ${c}">${l}</span></td></tr>`}).join('')||'<tr><td colspan="9" class="small">Nenhum relato nesta lista.</td></tr>'}
   </tbody></table></div>${rows.length>300?`<div class="small">Mostrando 300 de ${rows.length}.</div>`:''}</div>`;
   $('#cvDia').onchange=e=>{if(e.target.value){cv.dia=e.target.value;render()}};
-  $('#cvHoje').onclick=()=>{cv.dia=new Date(model.today-DAY).toISOString().slice(0,10);render()};
+  $('#cvHoje').onclick=()=>{cv.dia=ontemISO();render()};
   document.querySelectorAll('#tabbody [data-cv]').forEach(b=>b.onclick=()=>{cv.lista=b.dataset.cv;render()});
-}
-function tabVinculo(){
-  const m=model;
-  const noDate=m.events.filter(e=>e.semData).length;
-  const dup=m.acts.filter(a=>a.evs.length>1).length;
-  $('#tabbody').innerHTML=`<div class="panel"><h2>Como os arquivos se ligam</h2>
-  <ul class="plain">
-   <li>O vínculo usa a coluna <b>"Id"</b> do Excel de eventos (ID da ação) com a coluna <b>"Id"</b> do CSV de ações.</li>
-   <li>O <b>"ID"</b> (maiúsculo) do Excel é o número interno do incidente e <b>"ID do evento"</b> é o código do relato. Nenhum dos dois existe no CSV de ações.</li>
-   <li>O <b>risco</b> e o <b>local</b> vêm do terceiro arquivo (export de eventos com "Actual Gravidade" e "HOLocations \\ Local"), ligado ao relato pelo <b>"ID do evento"</b>, que existe nos dois arquivos de eventos. Relato sem risco no arquivo, ou sem correspondência, fica como "Não classificado".</li>
-   <li>Relatos com data do evento anterior a 01/01/2025 são ignorados automaticamente, junto com as ações ligadas só a eles.</li>
-   <li>Relato concluído = todas as ações vinculadas com status Completo ou Abandonado. Relato sem nenhuma ação fica como "Sem ação". A data de conclusão do relato é a da última ação concluída.</li>
-  </ul></div>
-  <div class="kpis" style="margin-top:12px">
-   <div class="kpi"><div class="v">${m.events.length}</div><div class="l">relatos únicos no Excel</div></div>
-   <div class="kpi"><div class="v">${m.totalLinked}</div><div class="l">ações referenciadas pelos relatos</div></div>
-   <div class="kpi ${m.semCsv?'warn':'ok'}"><div class="v">${m.semCsv}</div><div class="l">ações dos relatos que não estão no CSV (usei o status do Excel, sem data de conclusão)</div></div>
-   <div class="kpi ${noDate?'warn':'ok'}"><div class="v">${noDate}</div><div class="l">relatos concluídos sem data de conclusão, ficam fora dos tempos médios</div></div>
-   <div class="kpi"><div class="v">${dup}</div><div class="l">ações ligadas a mais de um relato</div></div>
-   <div class="kpi ${m.temInfo?(m.semInfo?'warn':'ok'):'warn'}"><div class="v">${m.temInfo?m.semInfo:'–'}</div><div class="l">${m.temInfo?'relatos sem correspondência no arquivo de risco (ficam como Não classificado)':'arquivo de risco ainda não carregado'}</div></div>
-   <div class="kpi"><div class="v">${m.exclEv}</div><div class="l">relatos anteriores a 2025 ignorados (${m.exclAc} ações junto)</div></div>
-   <div class="kpi"><div class="v">${m.gerais.length}</div><div class="l">ações do CSV sem relato (gerais, JSA, plano global)</div></div>
-  </div>`;
 }
 
 /* ---------- Gráficos (estilo painel BI, com filtro cruzado por clique) ---------- */
@@ -1313,7 +1275,7 @@ const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,'Risco alto':7,Outros:8,Relato
 function caModel(){
   const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
   const EI=store.events?evInfoMap():new Map(),byAct=new Map();
-  const byTit=new Map(),evOf={},relIds=new Set((model?model.events:[]).map(e=>e.ev));
+  const byTit=new Map(),evOf={},relIds=new Set((model?model.events:[]).map(e=>e.ev)),relTit=new Map((model?model.events:[]).map(e=>[e.ev,e.titulo||'']));
   for(const e of EI.values())if(e.inc&&e.tit){const c=e.cod||'Outros',n=norm(e.tit);byTit.set(n,c);byTit.set(n.replace(/^[^a-z0-9]*(psif|pisf|nci|aa|cpt|spt|ps)\b[^a-z0-9]*(proativo|reativo)?[^a-z0-9]*/,''),c)}
   for(const r of (store.events?.data||[])){if(!r.actId)continue;const e=EI.get(r.ev);const c=e.inc?(e.cod||'Outros'):'Relato';const l=byAct.get(r.actId)||[];l.push(c);byAct.set(r.actId,l);(evOf[r.actId]??=[]).push(r.ev)}
   const subs={};
@@ -1326,7 +1288,10 @@ function caModel(){
     if(cset.size>1)cset.delete('Outros');if(!cset.size)cset.add('Outros');
     a.cats=[...cset].sort((x,y)=>CAT_PRI[x]-CAT_PRI[y]);a.cat=a.cats[0];a.grps=[...new Set(a.cats.map(grpDe))];a.grp=a.grps[0];
     const evC=a.cats.find(c=>c!=='Risco alto')||'Outros';
-    a.evLink=(evOf[a.id]||[]).find(k=>relIds.has(k))||'';
+    {const ids=(evOf[a.id]||[]).filter(k=>relIds.has(k)),nt=a.oEV?norm(a.oEV):'';
+    const hit=nt?[...relTit].filter(([k,t])=>norm(t)===nt).map(x=>x[0]):[];
+    /* 1) evento ligado pelo Id da ação cujo título bate; 2) título único no sistema; 3) se o Id da ação liga a um único relato, ele */
+    a.evLink=(nt&&ids.find(k=>hit.includes(k)))||(nt&&hit.length===1?hit[0]:'')||(ids.length===1?ids[0]:'')||''}
     a.origDet=a.origs.map(o=>(o[0]==='Evento'?evC:o[0])+': '+(o[1]||'–'))}
   return acts;
 }
