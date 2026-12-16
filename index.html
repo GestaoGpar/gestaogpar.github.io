@@ -189,6 +189,7 @@ tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8
 tr.sub td{background:var(--bg);padding:10px 14px}
 #caPng{flex:none;width:auto;align-self:flex-start}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
 button.kpi.sel{outline:3px solid var(--azul);outline-offset:-3px}
+a.evlink{color:var(--azul);font-weight:600;text-decoration:underline}
 tr.subr td{background:color-mix(in srgb,var(--laranja) 9%,var(--surface));font-size:13px}
 tr.subr td:first-child{box-shadow:inset 5px 0 0 var(--laranja)}
 tr.subr.last td{border-bottom:3px solid var(--laranja)}
@@ -1312,9 +1313,9 @@ const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,'Risco alto':7,Outros:8,Relato
 function caModel(){
   const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
   const EI=store.events?evInfoMap():new Map(),byAct=new Map();
-  const byTit=new Map();
+  const byTit=new Map(),evOf={},relIds=new Set((model?model.events:[]).map(e=>e.ev));
   for(const e of EI.values())if(e.inc&&e.tit){const c=e.cod||'Outros',n=norm(e.tit);byTit.set(n,c);byTit.set(n.replace(/^[^a-z0-9]*(psif|pisf|nci|aa|cpt|spt|ps)\b[^a-z0-9]*(proativo|reativo)?[^a-z0-9]*/,''),c)}
-  for(const r of (store.events?.data||[])){if(!r.actId)continue;const e=EI.get(r.ev);const c=e.inc?(e.cod||'Outros'):'Relato';const l=byAct.get(r.actId)||[];l.push(c);byAct.set(r.actId,l)}
+  for(const r of (store.events?.data||[])){if(!r.actId)continue;const e=EI.get(r.ev);const c=e.inc?(e.cod||'Outros'):'Relato';const l=byAct.get(r.actId)||[];l.push(c);byAct.set(r.actId,l);(evOf[r.actId]??=[]).push(r.ev)}
   const subs={};
   for(const x of (store.subs?.data||[])){const c=caCalc(x,today);(subs[norm(x.proj)]??=[]).push(c)}
   for(const a of acts){a.subs=subs[norm(a.nome)]||[];a.origs=caOrigens(a);a.origTxt=a.origs.map(o=>o[0]).join(' ')||'Independente';
@@ -1325,6 +1326,7 @@ function caModel(){
     if(cset.size>1)cset.delete('Outros');if(!cset.size)cset.add('Outros');
     a.cats=[...cset].sort((x,y)=>CAT_PRI[x]-CAT_PRI[y]);a.cat=a.cats[0];a.grps=[...new Set(a.cats.map(grpDe))];a.grp=a.grps[0];
     const evC=a.cats.find(c=>c!=='Risco alto')||'Outros';
+    a.evLink=(evOf[a.id]||[]).find(k=>relIds.has(k))||'';
     a.origDet=a.origs.map(o=>(o[0]==='Evento'?evC:o[0])+': '+(o[1]||'–'))}
   return acts;
 }
@@ -1346,9 +1348,9 @@ const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' las
 function caDetail(a){
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)}</span>`:'';
   const top=(a.fim!=null?`<b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:'')+rev.replace(/^ · /,a.fim!=null?' · ':'');
-  const og=a.origs.map(o=>`<div><b>${esc(o[0]==='Evento'?a.cat:o[0])}:</b> ${esc(o[1]||'–')}</div>`).join('')||'<div><b>Origem:</b> Independente</div>';
+  const og=a.origs.map(o=>`<div><b>${esc(o[0]==='Evento'?a.cat:o[0])}:</b> ${o[0]==='Evento'&&a.evLink?`<a href="#gestao-relatos" class="evlink" data-evgo="${esc(a.evLink)}">${esc(o[1]||'–')}</a>`:esc(o[1]||'–')}</div>`).join('')||'<div><b>Origem:</b> Independente</div>';
   return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${og}</div>`+(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
-  <div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)||'Sem definição.'}</div>`;
+  ${a.def&&a.def.trim()?`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)}</div>`:''}`;
 }
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Risco alto','Outros'];
 const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)','Risco alto':'var(--ch-open)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
@@ -1497,6 +1499,7 @@ function renderCA(){
     el.addEventListener(el.type==='search'?'input':'change',el.type==='search'?(()=>{const p=el.selectionStart;h();const n=box.querySelector('[data-c="q"]');n.focus();n.setSelectionRange(p,p)}):h);
   });
   box.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{const k=b.dataset.cs;ca.sort=ca.sort[0]===k?[k,-ca.sort[1]]:[k,k==='ab'||k==='at'?-1:1];renderCA()});
+  box.querySelectorAll('[data-evgo]').forEach(l=>l.onclick=e=>{e.preventDefault();e.stopPropagation();const id=l.dataset.evgo;ui.tab='relatos';ui.f={...BASE_F(),de:'',q:id};ui.page.relatos=0;ui.open.add(id);render();location.hash='#gestao-relatos'});
   box.querySelectorAll('tr[data-ca]').forEach(r=>{const tg=()=>{const k=r.dataset.ca;ca.open.has(k)?ca.open.delete(k):ca.open.add(k);renderCA()};r.onclick=tg;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tg()}}});
   if(!document._caOut){document._caOut=1;document.addEventListener('click',()=>{if(ca.sel){ca.sel='';if($('#caBody'))renderCA()}})}
   $('#caAreas').onclick=()=>{if(M.mode==='repo'&&!M.token){M.after=openAreas;openLogin()}else openAreas()};
