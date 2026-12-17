@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HUB de KPI GPAR</title>
-<meta name="claude:search" content="Página inicial do HUB de KPI GPAR com caixas azul-escuras em grade que levam a cada painel de indicadores. A primeira abre a gestão de relatos, que acompanha o tempo de conclusão de relatos, PSIF, acidentes e suas ações a partir de planilhas enviadas pelo usuário. Visual da marca Belgo Arames. Também chamado de portal de indicadores de segurança.">
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap">
 <style>
 img{max-width:100%}
@@ -191,7 +189,7 @@ td.t{min-width:260px;max-width:420px;overflow-wrap:anywhere}
 td.num{white-space:nowrap}
 tr.ev{cursor:pointer}tr.ev:hover td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))!important}
 tr.sub td{background:var(--bg);padding:10px 14px}
-#caPng{flex:none;width:auto;align-self:flex-start}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
+#caPng{flex:none;width:auto;align-self:flex-start;margin-left:auto}#caPng>summary{white-space:nowrap}#caPng .ca-png{left:auto;right:0;display:flex;flex-direction:column;gap:4px;min-width:250px}
 button.kpi.sel{outline:3px solid var(--azul);outline-offset:-3px}
 a.evlink{color:#0A6CB3;font-weight:600;text-decoration:underline;text-decoration-color:var(--laranja);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer}
 a.evlink:hover,a.evlink:focus-visible{color:#003B4A;text-decoration-color:var(--azul);outline:none}
@@ -519,10 +517,11 @@ body.locked .view{display:none!important}
 <script>
 (function(){
 const DAY=864e5;
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas',sosrev:'sosobs'},after:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
-const txt=v=>{if(v==null)return'';const s=String(v).trim();return s};
+const txt=v=>v==null?'':String(v).trim();
 
 /* ---------- datas ---------- */
 function pdate(v){
@@ -554,11 +553,6 @@ function parseTSV(text,sep='\t'){
 }
 async function fileToTable(file){
   const buf=await file.arrayBuffer();const u=new Uint8Array(buf);
-  const ext=file.name.split('.').pop().toLowerCase();
-  if(ext==='xlsx'||ext==='xls'){
-    const wb=XLSX.read(buf,{type:'array',cellDates:true});
-    return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:false});
-  }
   let enc='utf-8';
   if(u[0]===0xFF&&u[1]===0xFE)enc='utf-16le';else if(u[0]===0xFE&&u[1]===0xFF)enc='utf-16be';
   let t;try{t=new TextDecoder(enc,{fatal:true}).decode(buf)}catch(e){t=new TextDecoder('windows-1252').decode(buf)}
@@ -687,12 +681,14 @@ function parseRoster(rows){
   return out;
 }
 async function readFile(file){
+  let rows;
   if(/\.xlsx?$/i.test(file.name)){
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});let all=[];
-    for(const n of wb.SheetNames){const rr=parseRoster(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false}));if(rr)all=all.concat(rr)}
+    const sheets=wb.SheetNames.map(n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false}));
+    for(const sh of sheets){const rr=parseRoster(sh);if(rr)all=all.concat(rr)}
     if(all.length){const seen=new Set();return{kind:'pessoal',data:all.filter(p=>!seen.has(p.pn)&&seen.add(p.pn)),name:file.name}}
-  }
-  const rows=await fileToTable(file);
+    rows=sheets[0];
+  }else rows=await fileToTable(file);
   const hs=findHeader(rows,'lider');
   if(hs>=0&&rows[hs].some(c=>norm(c).startsWith('gerencia e area')))return{kind:'sos',data:parseSos(rows,hs),name:file.name};
   let hi=findHeader(rows,'id do evento');
@@ -802,7 +798,6 @@ function build(){
   const csv=new Map(store.actions.data.map(a=>[a.id,a]));
   const evMap=new Map();
   const linkedIds=new Set();
-  let semCsv=0;
   const CORTE=Date.UTC(2025,0,1),excl=new Set(),exclAct=new Set(),incSet=new Set(),EI=evInfoMap();
   for(const r of store.events.data){
     if(r.data!=null&&r.data<CORTE){excl.add(r.ev);if(r.actId)exclAct.add(r.actId);continue}
@@ -813,7 +808,7 @@ function build(){
     if(r.actId&&!e.acts.has(r.actId)){
       linkedIds.add(r.actId);
       let a=csv.get(r.actId);let origem='csv';
-      if(!a){origem='excel';semCsv++;a={id:r.actId,nome:r.aNome,fonte:'Events',status:r.aStatus,depto:'',inicio:r.aInicio,prazo:r.aPrazo,prazoRev:r.aPrazoRev,conclusao:null,resp:r.aResp,revisoes:0,progresso:null}}
+      if(!a){origem='excel';a={id:r.actId,nome:r.aNome,fonte:'Events',status:r.aStatus,depto:'',inicio:r.aInicio,prazo:r.aPrazo,prazoRev:r.aPrazoRev,conclusao:null,resp:r.aResp,revisoes:0,progresso:null}}
       e.acts.set(r.actId,{...actState(a,today),origem});
     }
   }
@@ -833,14 +828,12 @@ function build(){
     return{...e,acts,abertas:abertas.length,estado,conc,semData,tempo,idade,atraso,mes:e.data?new Date(e.data).toISOString().slice(0,7):''};
   });
   const info=new Map((store.info?store.info.data:[]).map(r=>[r.ev,r]));
-  let semInfo=0;
   for(const e of events){
     const i=info.get(e.ev);
-    if(!i)semInfo++;
     e.risco=(i&&i.risco)||'Não classificado';
     e.local=(i&&i.local)||e.local||'(sem local)';
-    if(i&&i.titulo){e.areaEsp=e.titulo;e.titulo=i.titulo}
-    e.noInfo=!i;e.aprov=i?i.aprovacao:null;e.relatada=i?i.relatada:null;
+    if(i&&i.titulo)e.titulo=i.titulo;
+    e.aprov=i?i.aprovacao:null;e.relatada=i?i.relatada:null;
   }
   const gerais=store.actions.data.filter(a=>!linkedIds.has(a.id)&&!exclAct.has(a.id)).map(a=>({...actState(a,today),origem:'csv'}));
   const allActs=[];
@@ -849,9 +842,7 @@ function build(){
   const byId=new Map(allActs.map(a=>[a.id,a]));
   for(const e of events)for(const a of e.acts)byId.get(a.id).evs.push(e);
   for(const g of gerais)allActs.push({...g,evs:[]});
-  const csvIdsLinked=[...linkedIds].filter(i=>csv.has(i)).length;
-  model={today,nInc:incSet.size,needsReup:store.events.data.length>0&&store.events.data[0].tit===undefined&&!(store.info&&store.info.data.some(r=>r.imp>0)),events,acts:allActs,gerais,exclEv:excl.size,exclAc:[...exclAct].filter(i=>!linkedIds.has(i)).length,semCsv,semInfo,temInfo:!!store.info,csvIdsLinked,totalLinked:linkedIds.size,
-    rowsNoId:store.events.data.filter(r=>!r.actId).length};
+  model={today,nInc:incSet.size,needsReup:store.events.data.length>0&&store.events.data[0].tit===undefined&&!(store.info&&store.info.data.some(r=>r.imp>0)),events,acts:allActs,gerais,temInfo:!!store.info};
 }
 
 /* ---------- estatística ---------- */
@@ -862,7 +853,7 @@ const f1=v=>v==null?'–':(Math.round(v*10)/10).toString().replace('.',',');
 
 /* ---------- UI ---------- */
 const ANO0=()=>new Date().getFullYear()+'-01-01';
-const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:ANO0(),ate:''},sort:{relatos:['idade',-1],acoes:['idade',-1]},page:{relatos:0,acoes:0},open:new Set(),af:{estado:'',fonte:'',q:'',tipoVinc:''}};
+const ui={tab:'relatos',f:{tipo:'',local:'',relPor:'',risco:'',estado:'aberto',q:'',de:ANO0(),ate:''},sort:{relatos:['idade',-1]},page:{relatos:0},open:new Set()};
 const PS=100;
 const estLabel={'sem-acao':['Sem ação','p-warn'],aberto:['Em aberto','p-bad'],concluido:['Concluído','p-ok']};
 const pillA=a=>a==='Completo'?'p-ok':a==='Abandonado'||a==='Agendado'?'p-idle':a==='Em andamento'?'p-warn':'p-bad';
@@ -903,16 +894,16 @@ function bindRelInputs(){
 document.addEventListener('click',()=>document.querySelectorAll('.rsel-p').forEach(p=>{if(!p.hidden){p.hidden=true;p.parentNode.querySelector('.rsel-b').setAttribute('aria-expanded','false')}}));
 const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'pt'));
 
+const renderAll=()=>{build();render();renderSos();renderSob();renderNomesInfo();renderCA()};
 function setStatus(t,cls){const s=$('#status');s.hidden=!t;s.className='msg '+(cls||'');s.textContent=t||''}
 function renderMeta(){
-  if(typeof renderViewerInfo==='function'&&M.mode==='repo')renderViewerInfo();
+  if(M.mode==='repo')renderViewerInfo();
   for(const [k,id] of [['events','#metaEvents'],['actions','#metaActions'],['info','#metaInfo'],['sos','#metaSos'],['pessoal','#metaPessoal'],['subs','#metaSubs']]){
     const s=store[k];
     $(id).innerHTML=s?`<span class="num">${s.data.length.toLocaleString('pt-BR')}</span> linhas · ${esc(s.name)}<br>Carregado em ${new Date(s.loadedAt).toLocaleString('pt-BR')}`:'Nenhum arquivo carregado.';
   }
 }
 const BASE_F=()=>({tipo:'',local:'',relPor:'',risco:'',estado:'',q:'',de:ANO0(),ate:''});
-const BASE_A=()=>({estado:'',fonte:'',q:'',tipoVinc:'',ids:null});
 function go(key){
   const D={
     'ev-aberto':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'aberto'};ui.sort.relatos=['idade',-1]},
@@ -924,7 +915,7 @@ function go(key){
     'd-conc':()=>{ui.tab='relatos';ui.f={...ui.f,estado:'concluido'};ui.sort.relatos=['ref',-1]}
   };
   (D[key]||(()=>{}))();
-  ui.page.relatos=0;ui.page.acoes=0;
+  ui.page.relatos=0;
   render();
   const t=document.querySelector('.tabs');if(t)t.scrollIntoView({block:'start',behavior:'smooth'});
 }
@@ -1021,7 +1012,7 @@ function tabRelatos(){
 }
 function evDetail(e){
   const who=e.relatadoPor?`<div class="small" style="margin-bottom:4px"><b>Aberto por:</b> ${esc(e.relatadoPor)}${e.relatadoPorRaw&&norm(e.relatadoPorRaw)!==norm(e.relatadoPor)?` <span style="color:var(--muted)">(digitado: ${esc(e.relatadoPorRaw)})</span>`:''}</div>`:'';
-  return who+`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(e.relato).slice(0,2000)||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
+  return who+`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(e.relato.slice(0,2000))||'Sem texto de relato.'}</div>`+(e.acts.length?`<table style="min-width:0"><thead><tr><th>ID ação</th><th>Ação</th><th>Responsável</th><th>Status</th><th>Início</th><th>Prazo</th><th>Concluída</th><th class="r">Dias</th></tr></thead><tbody>${e.acts.map(a=>`<tr><td class="num">${esc(a.id)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td class="num">${fdate(a.inicio)}</td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td><td class="r num">${a.tempo??a.idade??'–'}</td></tr>`).join('')}</tbody></table>`:'<div class="small">Este relato ainda não tem ação criada.</div>');
 }
 
 
@@ -1037,7 +1028,6 @@ function tabResumo(){
   const mk=Object.keys(byM).sort().slice(-12);
   const rOrder=Object.fromEntries(RISCOS.map((r,i)=>[r,i]));
   const tbl=(o,ord)=>`<div class="tw"><table style="min-width:0"><thead><tr><th>Grupo</th><th class="r">Relatos</th><th class="r">Não concluídos</th><th class="r">Média (d)</th><th class="r">Mediana (d)</th></tr></thead><tbody>${Object.entries(o).sort(ord||((a,b)=>b[1].n-a[1].n)).map(([k,v])=>`<tr><td class="t">${esc(k)}</td><td class="r num">${v.n}</td><td class="r num">${v.ab}</td><td class="r num">${f1(avg(v.cl))}</td><td class="r num">${f1(med(v.cl))}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Sem dados</td></tr>'}</tbody></table></div>`;
-  const nAcoes=E.reduce((t,e)=>t+e.acts.length,0);
   $('#tabbody').innerHTML=`<div style="display:flex;flex-direction:column;gap:16px">
   ${filtersHTML()}
   <div class="kpis">
@@ -1105,7 +1095,6 @@ function tabConc(){
 /* ---------- Gráficos (estilo painel BI, com filtro cruzado por clique) ---------- */
 const G0=()=>({local:'',relPor:'',q:'',de:ANO0(),ate:'',estado:'',classe:'',risco:'',tipo:'',stAcao:'',resp:'',selEv:''});
 ui.g=G0();
-const dk=e=>e.depto||'(sem departamento)';
 const rk=a=>a.resp||'(sem responsável)';
 const aSt=a=>a.status==='Completo'?'Completo':a.status==='Abandonado'?'Abandonado':(a.atraso>0?'Atrasado':(a.status==='Em andamento'?'Em andamento':'Não iniciado'));
 const ST_ORDER=['Completo','Em andamento','Não iniciado','Atrasado','Abandonado'];
@@ -1244,7 +1233,7 @@ function tabGraficos(){
         <section class="gx-card"><h3>Classificação de risco</h3><div class="gx-body">${donutHTML(itK,'risco',g.risco,l=>RISCO_COLOR[l])}</div></section>
       </div>
       <section class="gx-card"><h3>Eventos</h3><div class="gx-body flush"><div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Local</th><th>Data do evento</th><th>Class. gravidade</th><th>Título do evento</th>${showRel?'<th>Relatório</th>':''}<th>Status</th></tr></thead><tbody>
-      ${evRows.slice(0,LIM).map(e=>`<tr class="evr${g.selEv===e.ev?' on':''}" tabindex="0" data-sel="${esc(e.ev)}"><td class="t">${esc(e.local)}</td><td class="num">${fdate(e.data)}</td><td>${riskPill(e.risco)}</td><td class="t">${esc(e.titulo)||'–'}</td>${showRel?`<td class="t">${esc(e.relato.slice(0,160))}</td>`:''}<td><span class="pill ${estLabel[e.estado][1]}">${estLabel[e.estado][0]}</span></td></tr>`).join('')||'<tr><td colspan="7" class="empty">Nada com esses filtros.</td></tr>'}
+      ${evRows.slice(0,LIM).map(e=>`<tr class="evr${g.selEv===e.ev?' on':''}" tabindex="0" data-sel="${esc(e.ev)}"><td class="t">${esc(e.local)}</td><td class="num">${fdate(e.data)}</td><td>${riskPill(e.risco)}</td><td class="t">${esc(e.titulo)||'–'}</td>${showRel?`<td class="t">${esc(e.relato.slice(0,160))}</td>`:''}<td><span class="pill ${estLabel[e.estado][1]}">${estLabel[e.estado][0]}</span></td></tr>`).join('')||`<tr><td colspan="${showRel?6:5}" class="empty">Nada com esses filtros.</td></tr>`}
       </tbody></table></div>${evRows.length>LIM?`<div class="small" style="padding:6px 12px">Mostrando ${LIM} de ${evRows.length}. Use os filtros para refinar.</div>`:''}</div></section>
       <section class="gx-card"><h3>Ações${selE?` do relato ${esc(selE.ev)}`:''}</h3><div class="gx-body flush">${selE?`<div class="small" style="padding:6px 12px"><button type="button" class="btn ghost" id="gUnsel">Mostrar ações de todos os relatos filtrados</button></div>`:''}<div class="gx-tbl"><table style="min-width:760px"><thead><tr><th>Local</th><th>Plano de ação</th><th>Responsável</th><th>Status</th><th>Prazo</th><th>Concluída em</th></tr></thead><tbody>
       ${acRows.slice(0,LIM).map(a=>`<tr><td class="t">${esc(a.gerencia)}</td><td class="t">${esc(a.nome)}</td><td>${esc(a.resp)}</td><td><span class="pill" style="background:color-mix(in srgb,${ST_COLOR[a.st]} 18%,transparent);color:var(--fg)">${esc(a.st)}</span></td><td class="num">${fdate(a.prazoVig)}</td><td class="num">${fdate(a.conclusao)}</td></tr>`).join('')||`<tr><td colspan="6" class="empty">${selE?'Este relato ainda não tem ação definida.':'Nenhuma ação neste filtro.'}</td></tr>`}
@@ -1291,19 +1280,20 @@ async function handleFiles(files){
       if(M.mode==='repo'){
         setStatus('Publicando no GitHub…');
         const res=await publishKind(r.kind);
-        if(!res.ok){build();render();setStatus(res.msg,'err');return}
+        if(!res.ok){renderAll();setStatus(res.msg,'err');return}
       }else{
         const ok=await dbSet(r.kind,store[r.kind]);
         if(!ok)extra=' (não foi possível salvar no navegador, vale só até fechar)';
       }
       done.push((r.kind==='subs'?'Subtarefas':r.kind==='pessoal'?'Movimentação pessoal':r.kind==='events'?'Eventos':r.kind==='info'?'Risco':r.kind==='sos'?'SOS (GPAR)':'Ações')+': '+r.data.length+' linhas'+extra);
-    }catch(e){setStatus(e.message||String(e),'err');console.error(e);render();return}
+    }catch(e){renderAll();setStatus(e.message||String(e),'err');console.error(e);return}
   }
-  build();render();renderSos();renderSob();renderNomesInfo();renderCA();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
+  renderAll();setStatus((M.mode==='repo'?'Publicado. ':'Atualizado. ')+done.join(' · ')+'. Os dados anteriores foram substituídos.'+(M.mode==='repo'?' O site atualiza para todos em cerca de 1 minuto.':''),'ok');
 }
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>$('#file').click());
 $('#file').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)handleFiles(f)};
-$('#clear').onclick=async()=>{store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null,sosrev:null};await dbSet('sos',undefined);await dbSet('events',undefined);await dbSet('actions',undefined);await dbSet('info',undefined);build();render();setStatus('Dados removidos deste navegador.')};
+const PLANILHAS=['events','actions','info','sos','pessoal','subs']; /* metas, vínculos de nomes, áreas e análises do SOS são digitados à mão: não apagar */
+$('#clear').onclick=async()=>{for(const k of PLANILHAS){store[k]=null;await dbSet(k,undefined)}renderAll();setStatus('Planilhas removidas deste navegador. Metas, vínculos de nomes, áreas e análises do SOS foram mantidos.')};
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();document.querySelectorAll('.drop').forEach(d=>d.classList.add('over'))}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)document.querySelectorAll('.drop').forEach(d=>d.classList.remove('over'))}));
 document.addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])];if(f.length)handleFiles(f)});
@@ -1381,7 +1371,8 @@ const CAT_PRI={PSIF:1,CPT:2,SPT:3,AA:4,PS:5,NCI:6,'Risco alto':7,Outros:8,Relato
 function caModel(){
   const today=todayUTC(),acts=(store.actions?.data||[]).map(a=>caCalc(a,today));
   const EI=store.events?evInfoMap():new Map(),byAct=new Map();
-  const byTit=new Map(),evOf={},relIds=new Set((model?model.events:[]).map(e=>e.ev)),relTit=new Map((model?model.events:[]).map(e=>[e.ev,e.titulo||'']));
+  const byTit=new Map(),evOf={},relIds=new Set((model?model.events:[]).map(e=>e.ev)),porTit=new Map();
+  for(const e of (model?model.events:[])){const k=norm(e.titulo||'');(porTit.get(k)||porTit.set(k,[]).get(k)).push(e.ev)}
   for(const e of EI.values())if(e.inc&&e.tit){const c=e.cod||'Outros',n=norm(e.tit);byTit.set(n,c);byTit.set(n.replace(/^[^a-z0-9]*(psif|pisf|nci|aa|cpt|spt|ps)\b[^a-z0-9]*(proativo|reativo)?[^a-z0-9]*/,''),c)}
   for(const r of (store.events?.data||[])){if(!r.actId)continue;const e=EI.get(r.ev);const c=e.inc?(e.cod||'Outros'):'Relato';const l=byAct.get(r.actId)||[];l.push(c);byAct.set(r.actId,l);(evOf[r.actId]??=[]).push(r.ev)}
   const subs={};
@@ -1395,7 +1386,7 @@ function caModel(){
     a.cats=[...cset].sort((x,y)=>CAT_PRI[x]-CAT_PRI[y]);a.cat=a.cats[0];a.grps=[...new Set(a.cats.map(grpDe))];a.grp=a.grps[0];
     const evC=a.cats.find(c=>c!=='Risco alto')||'Outros';
     {const ids=(evOf[a.id]||[]).filter(k=>relIds.has(k)),nt=a.oEV?norm(a.oEV):'';
-    const hit=nt?[...relTit].filter(([k,t])=>norm(t)===nt).map(x=>x[0]):[];
+    const hit=nt?porTit.get(nt)||[]:[];
     /* 1) evento ligado pelo Id da ação cujo título bate; 2) título único no sistema; 3) se o Id da ação liga a um único relato, ele */
     a.evLink=(nt&&ids.find(k=>hit.includes(k)))||(nt&&hit.length===1?hit[0]:'')||(ids.length===1?ids[0]:'')||''}
     a.origDet=a.origs.map(o=>(o[0]==='Evento'?evC:o[0])+': '+(o[1]||'–'))}
@@ -1446,9 +1437,10 @@ function caColInner(rowsD,X){
     const lx=x+colW/2,ly=T+plotH+14;
     o+=`<text x="${lx}" y="${ly}" text-anchor="end" font-size="11" transform="rotate(-40 ${lx} ${ly})" style="fill:${tx}">${esc(lab(r))}</text>`;
   });
-  let lx=L,ly=H-14;
-  for(const k of caSt){o+=`<rect x="${lx}" y="${ly-9}" width="11" height="11" rx="2" style="fill:${col(k)}"/><text x="${lx+16}" y="${ly}" font-size="11" style="fill:${tx}">${k}</text>`;lx+=16+k.length*6.4+16}
-  return{inner:o+'</g>',W:Math.max(W,lx),H};
+  let lx=L,ly=H-14,lg='';
+  for(const k of caSt){lg+=`<rect x="${lx}" y="${ly-9}" width="11" height="11" rx="2" style="fill:${col(k)}"/><text x="${lx+16}" y="${ly}" font-size="11" style="fill:${tx}">${k}</text>`;lx+=16+k.length*6.4+16}
+  const W2=Math.max(W,lx); // barras e legenda centralizadas na largura total
+  return{inner:`${o}</g>`.replace(/^(<g[^>]*>)/,`$1<g transform="translate(${(W2-W)/2},0)">`)+`</g><g${fam} transform="translate(${(W2-(lx-L))/2-L},0)">${lg}</g>`,W:W2,H};
 }
 function caPieInner(items,X){
   const tot=items.reduce((t,x)=>t+x.n,0),tx=X?'#1c2b33':'var(--fg)',mu=X?'#5b6b73':'var(--muted)';
@@ -1491,7 +1483,7 @@ function caPngDownload(){
   let y=P,o='';
   blocks.forEach((b,i)=>{
     if(i>0){o+=`<line x1="${P}" x2="${W-P}" y1="${y-G/2}" y2="${y-G/2}" stroke="#003B4A" stroke-width="2" stroke-dasharray="6 5"/>`}
-    o+=`<text x="${P}" y="${y+16}" font-size="18" font-weight="700" fill="#003B4A" font-family="Arial,Helvetica,sans-serif">${b.d.t}</text><rect x="${P}" y="${y+24}" width="48" height="3" fill="#FF6C00"/><g transform="translate(${P},${y+36})">${b.c.inner}</g>`;
+    o+=`<text x="${W/2}" y="${y+16}" text-anchor="middle" font-size="18" font-weight="700" fill="#003B4A" font-family="Arial,Helvetica,sans-serif">${b.d.t}</text><rect x="${W/2-24}" y="${y+24}" width="48" height="3" fill="#FF6C00"/><g transform="translate(${(W-b.c.W)/2},${y+36})">${b.c.inner}</g>`;
     y+=36+b.c.H+G;
   });
   const H=y-G+P;
@@ -1599,7 +1591,6 @@ function metaEm(e,mes){
   let best=null;for(const k of Object.keys(e.hist))if(k<=mes&&(best===null||k>best))best=k;
   return best===null?0:(+e.hist[best]||0);
 }
-const temEntrada=(e,mes)=>!!(e&&e.hist&&Object.prototype.hasOwnProperty.call(e.hist,mes));
 function sosRows(mes,todos){
   const all=store.sos?.data||[],cnt={},nm={},mm=metasMap();
   for(const r of all){nm[lk(r.lider)]=r.lider;if(mesKey(r.data)===mes)cnt[lk(r.lider)]=(cnt[lk(r.lider)]||0)+1}
@@ -1610,10 +1601,10 @@ function sosRows(mes,todos){
 const SOS_X={tx:'#10272e',mu:'#4a5b61',gl:'#d3dce0',meta:'#003B4A',real:'#00A799'};
 function sosChartSVG(rows,title,X){
   const cT=X?` fill="${X.tx}"`:' class="tx"',cM=X?` fill="${X.mu}"`:' class="mu"',cG=X?` stroke="${X.gl}"`:' class="gl"',cMeta=X?` fill="${X.meta}"`:' class="sos-meta"',cReal=X?` fill="${X.real}"`:' class="sos-real"',ff=X?' font-family="Open Sans,Arial,sans-serif"':'';
-  const n=rows.length,bw=34,step=64,L=40,T=44,H=250,B=60,W=Math.max(L+n*step+10,560);
+  const n=rows.length,bw=34,step=64,L=40,T=44,H=250,B=60,Wc=L+n*step+10,W=Math.max(Wc,560),off=X?(W-Wc)/2:0,gx=X?Wc-6:W-6;
   const top=Math.max(5,...rows.map(r=>r.meta+r.real)),tick=top>60?20:top>25?10:5,mx=Math.ceil(top/tick)*tick,sy=v=>T+H-(v/mx)*H;
-  let o=`<svg${X?' xmlns="http://www.w3.org/2000/svg"':''}${ff} width="${W}" height="${T+H+B}" viewBox="0 0 ${W} ${T+H+B}" role="img" aria-label="${esc(title)}"><text${cT} x="${W/2}" y="24" text-anchor="middle" font-size="16" font-weight="700">${esc(title)}</text>`;
-  for(let v=0;v<=mx;v+=tick)o+=`<line${cG} x1="${L}" x2="${W-6}" y1="${sy(v)}" y2="${sy(v)}"/><text${cM} x="${L-8}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`;
+  let o=`<svg${X?' xmlns="http://www.w3.org/2000/svg"':''}${ff} width="${W}" height="${T+H+B}" viewBox="0 0 ${W} ${T+H+B}" role="img" aria-label="${esc(title)}"><text${cT} x="${W/2}" y="24" text-anchor="middle" font-size="16" font-weight="700">${esc(title)}</text><g transform="translate(${off},0)">`;
+  for(let v=0;v<=mx;v+=tick)o+=`<line${cG} x1="${L}" x2="${gx}" y1="${sy(v)}" y2="${sy(v)}"/><text${cM} x="${L-8}" y="${sy(v)+4}" text-anchor="end" font-size="11">${v}</text>`;
   rows.forEach((r,i)=>{
     const x=L+i*step+(step-bw)/2,cx=x+bw/2;
     if(r.meta>0)o+=`<rect${cMeta} x="${x}" y="${sy(r.meta)}" width="${bw}" height="${sy(0)-sy(r.meta)}"><title>${esc(r.nome)}: meta ${r.meta}</title></rect><text x="${cx}" y="${(sy(r.meta)+sy(0))/2+4}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${r.meta}</text>`;
@@ -1621,7 +1612,7 @@ function sosChartSVG(rows,title,X){
     const p=r.nome.split(' '),l1=p[0],l2=p.slice(1).join(' ');
     o+=`<text${cM} x="${cx}" y="${T+H+18}" text-anchor="middle" font-size="10.5">${esc(l1)}</text><text${cM} x="${cx}" y="${T+H+31}" text-anchor="middle" font-size="10.5">${esc(l2)}</text>`;
   });
-  return (X?o.replace('<text','<rect width="100%" height="100%" fill="#ffffff"/><text'):o)+'</svg>';
+  return (X?o.replace('<text','<rect width="100%" height="100%" fill="#ffffff"/><text'):o)+'</g></svg>';
 }
 let sosMes='';
 const EXK='hubgpar.sosEx';
@@ -1872,16 +1863,15 @@ function renderSob(){
 }
 function route(){
   let k=location.hash==='#gestao-relatos'?'relatos':location.hash==='#sos-lideranca'?'sos':location.hash==='#controle-acoes'?'ca':location.hash==='#oportunidades-sos'?'sob':location.hash==='#atualizar'?'up':location.hash==='#edicao'?'edit':'home';
-  if(k==='up'||k==='edit'||k==='sob'){let sem=false;try{sem=M.mode==='repo'&&!M.token}catch(e){}if(sem){k='home';setTimeout(()=>{M.after=null;openLogin()},0)}}
+  if(['up','edit','sob'].includes(k)&&M.mode==='repo'&&!M.token){k='home';setTimeout(()=>{M.after=null;openLogin()},0)}
   $('#viewCA').hidden=k!=='ca';$('#viewHome').hidden=k!=='home';$('#viewRelatos').hidden=k!=='relatos';$('#viewSos').hidden=k!=='sos';$('#viewSob').hidden=k!=='sob';$('#viewUp').hidden=k!=='up';$('#viewEdit').hidden=k!=='edit';
-  {let on=false;try{on=M.mode==='repo'&&!!M.token}catch(e){}const t=$('#lockTag');if(t)t.hidden=!(on||['up','edit','sob'].includes(k))}
+  $('#lockTag').hidden=!((M.mode==='repo'&&!!M.token)||['up','edit','sob'].includes(k));
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);route();
 $('#today').textContent='Hoje: '+fdate(todayUTC());
 
 /* ---------- modo GitHub Pages: dados em data/*.json e login para publicar ---------- */
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas',sosrev:'sosobs'},after:null};
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
 const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 async function deriveKey(user,pass,salt,iter){
@@ -1943,9 +1933,7 @@ function closeLogin(){$('#loginModal').hidden=true;$('#lockBtn').focus()}
 async function publishKind(kind){
   const cfg=M.cfg,api=`https://api.github.com/repos/${cfg.repo}/contents/${cfg.pasta||'data'}/${M.files[kind]}.json`;
   const st=store[kind];
-  // dados publicados: sem texto livre do relato nem quem relatou
-  const data=st.data;
-  const payload={name:st.name,loadedAt:st.loadedAt,v:st.v,data};
+  const payload={name:st.name,loadedAt:st.loadedAt,v:st.v,data:st.data};
   if(cfg.view&&!M.vk)return{ok:false,msg:'Sessão de acesso expirada. Recarregue a página e entre de novo.'};
   const body=b64(new TextEncoder().encode(JSON.stringify(cfg.view?await encJSON(payload):payload)));
   const H={Authorization:'Bearer '+M.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
@@ -1972,7 +1960,6 @@ function apiErr(c){
 }
 const openUp=()=>{setStatus('');if(location.hash!=='#edicao')location.hash='#edicao';else route()};
 const closeUp=()=>{location.hash='#home'};
-M.after=null;
 {
   const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
   const root=document.documentElement,b=$('#themeBtn');
@@ -1987,7 +1974,7 @@ $('#lockBtn').onclick=()=>{ if(M.mode!=='repo'||M.token)openUp();else{M.after=nu
 $('#upLogout').onclick=$('#edLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos();renderSob()};
 $('#lgCancel').onclick=closeLogin;
 $('#loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')closeLogin()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#loginModal').hidden)closeLogin();else if(!$('#metaModal').hidden)$('#metaModal').hidden=true;}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#loginModal').hidden)closeLogin();else for(const id of ['#metaModal','#nomesModal','#arModal'])$(id).hidden=true});
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const ok=$('#lgOk'),msg=$('#lgMsg');ok.disabled=true;ok.textContent='Entrando…';msg.hidden=true;
@@ -2009,7 +1996,7 @@ async function loadRepoData(){
 const SS='hubgpar.vk';
 function showGate(on){document.body.classList.toggle('locked',on);$('#gate').hidden=!on;if(on)setTimeout(()=>$('#gtUser').focus(),0)}
 async function enterHub(key){
-  M.vk=key;showGate(false);await loadRepoData();renderLock();build();render();renderSos();renderSob();renderNomesInfo();renderCA();
+  M.vk=key;showGate(false);await loadRepoData();renderLock();renderAll();
 }
 $('#gateForm').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -2034,9 +2021,10 @@ $('#gateForm').addEventListener('submit',async e=>{
     }
     await loadRepoData();
   }else{
-    store.events=(await dbGet('events'))||null;if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}store.info=(await dbGet('info'))||null;store.sos=(await dbGet('sos'))||null;store.metas=(await dbGet('metas'))||null;store.pessoal=(await dbGet('pessoal'))||null;store.nomes=(await dbGet('nomes'))||null;store.subs=(await dbGet('subs'))||null;store.areas=(await dbGet('areas'))||null;store.sosrev=(await dbGet('sosrev'))||null;store.actions=(await dbGet('actions'))||null;
+    for(const k of Object.keys(store))store[k]=(await dbGet(k))||null;
+    if(store.events&&store.events.v===2){store.events=null;await dbSet('events',undefined)}
   }
-  renderLock();build();render();renderSos();renderSob();renderNomesInfo();renderCA();
+  renderLock();renderAll();
 })();
 })();
 </script>
