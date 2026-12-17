@@ -561,7 +561,7 @@ async function fileToTable(file){
   const first=t.split('\n')[0];
   if(!first.includes('\t')&&(first.match(/;/g)||[]).length>(first.match(/,/g)||[]).length)return parseTSV(t,';');
   if(!first.includes('\t')){ // csv com ,
-    const wb=XLSX.read(t,{type:'string',cellDates:true});
+    const wb=XLSX.read(t,{type:'string',raw:true}); /* raw: não deixa o XLSX interpretar 05/11 como mês/dia */
     return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null,blankrows:false});
   }
   return parseTSV(t);
