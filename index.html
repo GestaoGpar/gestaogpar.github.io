@@ -1625,12 +1625,13 @@ function openObs(id){
   $('#obsTxt').value='';$('#obsMsg').hidden=true;drawObs();$('#obsModal').hidden=false;$('#obsTxt').focus();
 }
 async function obsSave(fn){
-  const msg=$('#obsMsg'),btn=$('#obsAdd');btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
+  const msg=$('#obsMsg'),btn=$('#obsAdd');btn.disabled=true;msg.hidden=true;
   const r=await axSet(obsId,fn);btn.disabled=false;
-  if(r.ok){msg.hidden=true;drawObs();renderCA()}else{msg.className='msg err';msg.textContent=r.msg}
+  if(r.ok){drawObs();renderCA()}else{msg.hidden=false;msg.className='msg err';msg.textContent=r.msg}
   return r.ok;
 }
-$('#obsAdd').onclick=async()=>{const t=$('#obsTxt').value.trim();if(!t){$('#obsTxt').focus();return}if(await obsSave(it=>{(it.obs??=[]).push({t:Date.now(),txt:t})}))$('#obsTxt').value=''};
+$('#obsAdd').onclick=async()=>{const t=$('#obsTxt').value.trim();if(!t){$('#obsTxt').focus();return}if(await obsSave(it=>{(it.obs??=[]).push({t:Date.now(),txt:t})}))$('#obsModal').hidden=true};
+$('#obsTxt').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!$('#obsAdd').disabled)$('#obsAdd').click()}}; /* Shift+Enter = nova linha */
 $('#obsList').onclick=e=>{const b=e.target.closest('[data-obsdel]');if(b&&confirm('Excluir esta observação?'))obsSave(it=>{it.obs.splice(+b.dataset.obsdel,1)})};
 $('#obsFechar').onclick=()=>{$('#obsModal').hidden=true};
 $('#obsModal').addEventListener('click',e=>{if(e.target.id==='obsModal')$('#obsModal').hidden=true});
