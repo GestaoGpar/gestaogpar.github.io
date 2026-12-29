@@ -1124,8 +1124,9 @@ const tipoCor=t=>TIPO_COLOR[t]||'var(--ch-sand)';
 const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const pc=(n,t)=>t?Math.round(n/t*100):0;
 
-function actOk(a,g,skip){
-  return (skip==='stAcao'||!g.stAcao||aSt(a)===g.stAcao)&&(skip==='resp'||!g.resp||rk(a)===g.resp);
+function actOk(a,g,skip,noDef){ /* sem status escolhido, ações concluídas e abandonadas ficam de fora (noDef: não vale para escolher relatos) */
+  const st=aSt(a);
+  return (skip==='stAcao'||(g.stAcao?st===g.stAcao:noDef||(st!=='Completo'&&st!=='Abandonado')))&&(skip==='resp'||!g.resp||rk(a)===g.resp);
 }
 function gEv(g,skip){
   const dm=g.de?dUTC(g.de):null,dM=g.ate?dUTC(g.ate)+864e5:null,q=g.q?norm(g.q):'';
@@ -1139,7 +1140,7 @@ function gEv(g,skip){
     if(skip!=='classe'&&g.classe&&(e.classe||'(sem classificação)')!==g.classe)return false;
     if(skip!=='risco'&&g.risco&&e.risco!==g.risco)return false;
     if(skip!=='tipo'&&g.tipo&&e.tipo!==g.tipo)return false;
-    if((g.stAcao&&skip!=='stAcao')||(g.resp&&skip!=='resp')){if(!e.acts.some(a=>actOk(a,g,skip)))return false}
+    if((g.stAcao&&skip!=='stAcao')||(g.resp&&skip!=='resp')){if(!e.acts.some(a=>actOk(a,g,skip,1)))return false}
     return true;
   });
 }
