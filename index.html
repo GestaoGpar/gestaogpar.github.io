@@ -53,6 +53,9 @@ h2{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;c
 .mbox label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
 .mbox input{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;max-width:none;width:100%}
 .mbox .row{display:flex;gap:10px;justify-content:flex-end}
+.mbox textarea{font:inherit;font-size:15px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%;resize:vertical}
+.obs-it{background:var(--bg);border-left:4px solid var(--laranja);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.ax-lo{font:inherit;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:260px;max-width:100%}
 .gx{display:flex;flex-direction:column;gap:16px}
 .gx-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .gx-filters label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted);font-weight:600;min-width:0}
@@ -349,6 +352,16 @@ body.locked .view{display:none!important}
     <div class="row"><button class="btn ghost" type="button" id="arCancel">Cancelar</button><button class="btn" type="button" id="arSave">Salvar áreas</button></div>
   </div>
 </div>
+<div class="modal" id="obsModal" hidden role="dialog" aria-modal="true" aria-labelledby="obsT">
+  <div class="mbox wide">
+    <h2 id="obsT">Observações</h2>
+    <div class="small" id="obsAcao"></div>
+    <div id="obsList" class="mexc"></div>
+    <textarea id="obsTxt" rows="3" placeholder="Escreva a atualização da reunião" aria-label="Nova observação"></textarea>
+    <div id="obsMsg" class="msg" hidden></div>
+    <div class="row"><button class="btn ghost" type="button" id="obsFechar">Fechar</button><button class="btn" type="button" id="obsAdd">Adicionar</button></div>
+  </div>
+</div>
 <div class="modal" id="nomesModal" hidden role="dialog" aria-modal="true" aria-labelledby="nomesT">
   <div class="mbox wide">
     <h2 id="nomesT">Vincular nomes do "Relatado por"</h2>
@@ -517,7 +530,7 @@ body.locked .view{display:none!important}
 <script>
 (function(){
 const DAY=864e5;
-const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas',sosrev:'sosobs'},after:null};
+const M={mode:'local',cfg:null,token:null,vk:null,files:{events:'eventos',actions:'acoes',info:'risco',sos:'sos',metas:'metas',pessoal:'pessoal',nomes:'nomes',subs:'subtarefas',areas:'areas',sosrev:'sosobs',acoesx:'acoesobs'},after:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toLowerCase();
@@ -710,7 +723,7 @@ async function dbGet(k){try{const d=await idb();return await new Promise((res,re
 async function dbSet(k,v){mem[k]=v;try{const d=await idb();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');v===undefined?t.objectStore('kv').delete(k):t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)});return true}catch(e){return false}}
 
 /* ---------- modelo: vínculo e métricas ---------- */
-let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null,sosrev:null};
+let store={events:null,actions:null,info:null,sos:null,metas:null,pessoal:null,nomes:null,subs:null,areas:null,sosrev:null,acoesx:null};
 let model=null;
 const CLOSED=new Set(['Completo','Abandonado']);
 function actState(a,today){
@@ -997,7 +1010,11 @@ function tabRelatos(){
   ${view.map(e=>{const [l,c]=estLabel[e.estado];const op=ui.open.has(e.ev);return`<tr class="ev" tabindex="0" data-ev="${esc(e.ev)}"><td class="num">${fdate(e.data)}</td><td class="num">${esc(e.ev)} <button type="button" class="cp" data-copy="${esc(e.ev)}" title="Copiar ID do evento" aria-label="Copiar ID do evento ${esc(e.ev)}">Copiar</button></td><td>${esc(e.tipo)}</td><td class="t">${esc(e.titulo)||'–'}</td><td style="min-width:150px">${esc(e.local)||'–'}</td><td>${riskPill(e.risco)}</td><td><span class="pill ${c}">${l}</span>${e.semData?' <span class="small" title="Ações concluídas sem data de conclusão no export">sem data</span>':''}</td><td class="r num">${e.acts.length-e.abertas}/${e.acts.length}</td><td class="num">${fdate(e.conc)}</td><td class="r num">${e.ref==null?'–':e.ref}</td><td class="r num">${e.atraso||''}</td></tr>${op?`<tr class="sub"><td colspan="11">${evDetail(e)}</td></tr>`:''}`}).join('')||'<tr><td colspan="11" class="empty">Nada com esses filtros.</td></tr>'}
   </tbody></table></div>${pager('relatos',rows.length)}</div>`;
   bindFilters('relatos',f);bindSort('relatos');bindPager('relatos');bindReset();
-  document.querySelectorAll('.cp').forEach(b=>{
+  bindCopy(document);
+  document.querySelectorAll('tr.ev').forEach(r=>{const t=()=>{const k=r.dataset.ev;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);render()};r.onclick=t;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
+}
+function bindCopy(root){
+  root.querySelectorAll('[data-copy]').forEach(b=>{
     b.onclick=async ev=>{
       ev.stopPropagation();
       const t=b.dataset.copy;let ok=false;
@@ -1008,7 +1025,6 @@ function tabRelatos(){
     };
     b.onkeydown=ev=>ev.stopPropagation();
   });
-  document.querySelectorAll('tr.ev').forEach(r=>{const t=()=>{const k=r.dataset.ev;ui.open.has(k)?ui.open.delete(k):ui.open.add(k);render()};r.onclick=t;r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
 }
 function evDetail(e){
   const who=e.relatadoPor?`<div class="small" style="margin-bottom:4px"><b>Aberto por:</b> ${esc(e.relatadoPor)}${e.relatadoPorRaw&&norm(e.relatadoPorRaw)!==norm(e.relatadoPor)?` <span style="color:var(--muted)">(digitado: ${esc(e.relatadoPorRaw)})</span>`:''}</div>`:'';
@@ -1354,7 +1370,29 @@ $('#nmSave').onclick=async()=>{
 
 /* ---------- Controle de ações ---------- */
 const CA0=()=>({cx:[],orig:[],st:[],resp:[],area:[],aDe:'',aAte:'',vDe:'',vAte:'',q:''});
-const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set(),sel:'',tab:'lista'};
+const ca={f:CA0(),sort:['ab',-1],n:150,open:new Set(),sel:'',tab:'lista',od:'',oa:''};
+const axData=()=>store.acoesx?.data||{};
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function axSet(id,fn){
+  const d=JSON.parse(JSON.stringify(axData())),it=d[id]||(d[id]={obs:[]});
+  fn(it);
+  store.acoesx={name:'acoesx',loadedAt:Date.now(),v:1,data:d};
+  if(M.mode==='repo')return publishKind('acoesx');
+  return{ok:await dbSet('acoesx',store.acoesx),msg:'Não foi possível salvar neste navegador.'};
+}
+function caLocal(a){ /* local vem do evento ligado à ação */
+  const e=a.evLink&&model&&model.events.find(x=>x.ev===a.evLink),l=e&&e.local;
+  return l&&l!=='(sem local)'?`<div class="small" style="color:var(--fg)"><b>Local:</b> ${esc(l)}</div>`:'';
+}
+function caObsHTML(all){
+  const byId=new Map(all.map(a=>[a.id,a])),list=[];
+  for(const [id,it] of Object.entries(axData()))for(const o of it.obs||[])list.push({id,a:byId.get(id),o});
+  const f=list.filter(x=>(!ca.od||ymd(x.o.t)>=ca.od)&&(!ca.oa||ymd(x.o.t)<=ca.oa)).sort((x,y)=>y.o.t-x.o.t);
+  return`<div style="display:flex;flex-direction:column;gap:10px">
+  <div class="filters"><label>Adicionada de<input type="date" data-co="od" value="${esc(ca.od)}" max="${esc(ca.oa)}"></label><label>Adicionada até<input type="date" data-co="oa" value="${esc(ca.oa)}" min="${esc(ca.od)}"></label><button class="btn ghost" type="button" id="coClr">Limpar datas</button></div>
+  <div class="small">${f.length} observações${list.length!==f.length?` de ${list.length}`:''}. Aqui aparecem todas as ações, sem os filtros acima.</div>
+  ${f.map(x=>`<div class="obs-it"><div class="small"><b>${new Date(x.o.t).toLocaleString('pt-BR')}</b> · ${x.a?esc(x.a.nome)+` (ID ${esc(x.id)} · ${esc(respNome(x.a.resp))})`:'Ação '+esc(x.id)}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(x.o.txt)}</div></div>`).join('')||'<div class="empty">Nenhuma observação neste período.</div>'}</div>`;
+}
 const respNome=r=>String(r||'').replace(/\s+-\s+.*$/,'').trim();
 const caOrigens=a=>{const o=[];if(a.oPG)o.push(['Plano global',a.oPG]);if(a.oEV)o.push(['Evento',a.oEV]);if(a.oRS)o.push(['Risco alto',a.oRS]);return o};
 function caCalc(a,today,tipo){
@@ -1406,13 +1444,14 @@ function caOk(a,f,skip){
   return true;
 }
 const atrCell=a=>a.atraso?`<span class="pill ${a.atrTipo==='aberta'?'p-bad':'p-warn'}">${a.atraso} d</span>${a.atrTipo==='fechada'?' <span class="small">fechada com atraso</span>':''}`:'<span class="small">–</span>';
-const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' last':''}"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td></tr>`).join('');
+const caSubRows=a=>a.subs.map((x,i)=>`<tr class="subr${i===a.subs.length-1?' last':''}"><td class="num">${fdate(x.inicio)}</td><td><span class="small">Subtarefa</span></td><td class="t"><span class="small">└</span> ${esc(x.nome)}<div class="small">ID ${esc(x.id)}${x.fim!=null?' · concluída em '+fdate(x.fim):''}</div></td><td></td><td><span class="pill ${pillA(x.stx)}">${esc(x.stx)}</span></td><td>${esc(respNome(x.resp))}</td><td class="num">${fdate(x.prazo)}</td><td>${atrCell(x)}</td><td></td></tr>`).join('');
 function caDetail(a){
+  const loc=caLocal(a);
   const rev=a.prazoRev!=null?` · <span style="color:var(--muted)">prazo revisado ${fdate(a.prazoRev)}</span>`:'';
   const top=(a.fim!=null?`<b>${a.status==='Abandonado'?'Abandonada':'Concluída'} em:</b> ${fdate(a.fim)}`:'')+rev.replace(/^ · /,a.fim!=null?' · ':'');
   const og=a.origs.map(o=>`<div><b>${esc(o[0]==='Evento'?a.cat:o[0])}:</b> ${o[0]==='Evento'&&a.evLink?`<a href="#gestao-relatos" class="evlink" data-evgo="${esc(a.evLink)}">${esc(o[1]||'–')}</a>`:esc(o[1]||'–')}</div>`).join('')||'<div><b>Origem:</b> Independente</div>';
   return`<div class="small" style="margin-bottom:6px;color:var(--fg)">${og}</div>`+(top?`<div class="small" style="margin-bottom:6px;color:var(--fg)">${top}</div>`:'')+`
-  ${a.def&&a.def.trim()?`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)}</div>`:''}`;
+  ${a.def&&a.def.trim()?`<div class="small" style="margin-bottom:6px;color:var(--fg);white-space:pre-wrap">${esc(a.def)}</div>`:''}`+loc;
 }
 const CAT_ORDER=['PSIF','CPT','SPT','AA','PS','NCI','Relato','Risco alto','Outros'];
 const GRP_COLOR={PSIF:'var(--ch-bad)',Acidentes:'var(--ch-open)',NCI:'var(--ch-yel)','Risco alto':'var(--ch-open)',Relatos:'var(--ch-ok)',Outros:'var(--ch-gray)'};
@@ -1538,9 +1577,9 @@ function renderCA(){
    <button class="btn ghost" type="button" id="caReset">Limpar filtros</button>
   </div>
   <div class="small">${rows.length} de ${all.length} ações · ${rows.filter(a=>!a.fechada).length} abertas · ${rows.filter(a=>a.stx==='Atrasado').length} atrasadas</div>
-  <div class="tabs" role="tablist">${[['lista','Ações'],['graf','Gráficos']].map(([k,l])=>`<button class="tab" role="tab" type="button" data-catab="${k}" aria-selected="${ca.tab===k}">${l}</button>`).join('')}</div>
-  ${ca.tab==='graf'?caChartsHTML(rows):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('resp','Responsável')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}</tr></thead><tbody>
-  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td>${a.origs.length>1?`<span class="pill p-idle" title="${esc(a.origDet.join('\n'))}">${a.origs.length} origens</span>`:`<span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}"${a.origDet.length?` title="${esc(a.origDet.join('\n'))}"`:''}>${esc(a.cat)}</span>`}</td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''}</td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td></tr>${op?`<tr class="sub"><td colspan="8">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="8" class="small">Nenhuma ação com esses filtros.</td></tr>'}
+  <div class="tabs" role="tablist">${[['lista','Ações'],['graf','Gráficos'],['obs','Observações']].map(([k,l])=>`<button class="tab" role="tab" type="button" data-catab="${k}" aria-selected="${ca.tab===k}">${l}</button>`).join('')}</div>
+  ${ca.tab==='graf'?caChartsHTML(rows):ca.tab==='obs'?caObsHTML(all):`<div class="tw"><table><thead><tr>${th2('ab','Abertura')}${th2('tipo','Tipo')}${th2('nome','Nome')}${th2('orig','Origem')}${th2('st','Status')}${th2('resp','Responsável')}${th2('ve','Vencimento')}${th2('at','Atraso (d)')}<th>Observações</th></tr></thead><tbody>
+  ${view.map(a=>{const op=ca.open.has(a.id);return`<tr class="ev" data-ca="${esc(a.id)}" tabindex="0" aria-expanded="${op}"><td class="num">${fdate(a.inicio)}</td><td>${a.origs.length>1?`<span class="pill p-idle" title="${esc(a.origDet.join('\n'))}">${a.origs.length} origens</span>`:`<span class="pill ${a.grp==='PSIF'?'p-bad':a.grp==='Acidentes'?'p-warn':'p-idle'}"${a.origDet.length?` title="${esc(a.origDet.join('\n'))}"`:''}>${esc(a.cat)}</span>`}</td><td class="t">${op?'▾':'▸'} ${esc(a.nome)}${a.subs.length?` <span class="pill p-idle">${a.subs.length} subtarefa${a.subs.length>1?'s':''}</span>`:''} <button type="button" class="cp" data-copy="${esc(a.id)}" title="Copiar ID da ação" aria-label="Copiar ID da ação ${esc(a.id)}">Copiar</button></td><td>${a.origs.length?a.origs.map(o=>`<div><span class="small">${o[0]}:</span> ${esc(o[1])}</div>`).join(''):'<span class="small">Independente</span>'}</td><td><span class="pill ${pillA(a.stx)}">${esc(a.stx)}</span></td><td>${esc(respNome(a.resp))}</td><td class="num">${fdate(a.prazo)}</td><td>${atrCell(a)}</td><td style="white-space:nowrap"><button type="button" class="cp" data-obs="${esc(a.id)}">Observações${(axData()[a.id]?.obs||[]).length?` (${axData()[a.id].obs.length})`:''}</button></td></tr>${op?`<tr class="sub"><td colspan="9">${caDetail(a)}</td></tr>${caSubRows(a)}`:''}`}).join('')||'<tr><td colspan="9" class="small">Nenhuma ação com esses filtros.</td></tr>'}
   </tbody></table></div>
   ${rows.length>ca.n?`<div><button class="btn ghost" type="button" id="caMore">Mostrar mais ${Math.min(150,rows.length-ca.n)}</button></div>`:''}`}</div>`;
   box.querySelectorAll('#caPng input[data-pk]').forEach(i=>i.onchange=()=>{i.checked?ca.png.add(i.dataset.pk):ca.png.delete(i.dataset.pk)});
@@ -1568,7 +1607,32 @@ function renderCA(){
   $('#caAreas').onclick=()=>{if(M.mode==='repo'&&!M.token){M.after=openAreas;openLogin()}else openAreas()};
   $('#caReset').onclick=()=>{ca.f=CA0();ca.n=150;renderCA()};
   const mo=$('#caMore');if(mo)mo.onclick=()=>{ca.n+=150;renderCA()};
+  box.querySelectorAll('[data-obs]').forEach(b=>{b.onclick=e=>{e.stopPropagation();if(M.mode==='repo'&&!M.token){M.after=()=>openObs(b.dataset.obs);openLogin()}else openObs(b.dataset.obs)};b.onkeydown=e=>e.stopPropagation()});
+  bindCopy(box);
+  box.querySelectorAll('[data-co]').forEach(i=>i.onchange=()=>{ca[i.dataset.co]=i.value;renderCA()});
+  const cc=$('#coClr');if(cc)cc.onclick=()=>{ca.od=ca.oa='';renderCA()};
 }
+
+let obsId='';
+function drawObs(){
+  const l=(axData()[obsId]||{}).obs||[];
+  $('#obsList').innerHTML=l.length?l.map((o,i)=>`<div class="obs-it"><div class="small"><b>${new Date(o.t).toLocaleString('pt-BR')}</b> <button type="button" class="cp" data-obsdel="${i}">Excluir</button></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(o.txt)}</div></div>`).join(''):'<div class="small">Ainda sem observações.</div>';
+}
+function openObs(id){
+  obsId=id;const a=(store.actions?.data||[]).find(x=>x.id===id);
+  $('#obsAcao').textContent=a?a.nome+' (ID '+id+')':'ID '+id;
+  $('#obsTxt').value='';$('#obsMsg').hidden=true;drawObs();$('#obsModal').hidden=false;$('#obsTxt').focus();
+}
+async function obsSave(fn){
+  const msg=$('#obsMsg'),btn=$('#obsAdd');btn.disabled=true;msg.hidden=false;msg.className='msg';msg.textContent=M.mode==='repo'?'Publicando no GitHub…':'Salvando…';
+  const r=await axSet(obsId,fn);btn.disabled=false;
+  if(r.ok){msg.hidden=true;drawObs();renderCA()}else{msg.className='msg err';msg.textContent=r.msg}
+  return r.ok;
+}
+$('#obsAdd').onclick=async()=>{const t=$('#obsTxt').value.trim();if(!t){$('#obsTxt').focus();return}if(await obsSave(it=>{(it.obs??=[]).push({t:Date.now(),txt:t})}))$('#obsTxt').value=''};
+$('#obsList').onclick=e=>{const b=e.target.closest('[data-obsdel]');if(b&&confirm('Excluir esta observação?'))obsSave(it=>{it.obs.splice(+b.dataset.obsdel,1)})};
+$('#obsFechar').onclick=()=>{$('#obsModal').hidden=true};
+$('#obsModal').addEventListener('click',e=>{if(e.target.id==='obsModal')$('#obsModal').hidden=true});
 
 /* ---------- SOS Liderança ---------- */
 const MES_N=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
@@ -1748,6 +1812,13 @@ function sobHL(text){
   let o='',i=0;for(const [a,b] of mg){o+=esc(t.slice(i,a))+'<mark>'+esc(t.slice(a,b))+'</mark>';i=b}
   return o+esc(t.slice(i));
 }
+const ENAB_PLANO='SOS'; /* nome do plano de ação de SOS no Enablon (coluna A): ajustar se for outro */
+/* "Robert Lira" -> "LIRA ROBERT - ..." como está na planilha de ações; sem correspondência única, fica o que foi digitado */
+function respEnablon(nome){
+  const t=nTok(nome);if(!t.length)return nome;
+  const h=[...new Set((store.actions?.data||[]).map(a=>a.resp).filter(Boolean))].filter(r=>{const n=nTok(respNome(r));return t.every(a=>n.some(b=>tokOk(a,b)))});
+  return h.length===1?h[0]:nome;
+}
 const sobOpen=new Set();
 const sob={mes:null,lider:'',forca:'',sit:'pend',tema:'',q:'',n:50,dirty:false};
 const SOB_SIT={pend:'Pendente',desc:'Descartado',gerar:'Gerar ação',lanc:'Lançado'};
@@ -1807,6 +1878,7 @@ function renderSob(){
       <div class="sob-ed sob-ac"><label class="grow">Ação<textarea rows="2" data-sbac="${esc(id)}" placeholder="Escreva a ação a ser gerada">${esc(rv.acao||'')}</textarea></label>
       <label class="loc">Local<input type="text" data-sblo="${esc(id)}" value="${esc(rv.local!=null?rv.local:(r.area||''))}"></label>
       <label class="loc">Responsável<input type="text" data-sbre="${esc(id)}" value="${esc(rv.resp||'')}" placeholder="Nome do responsável"></label>
+      <label class="loc">Prazo<input type="date" data-sbpr="${esc(id)}" value="${esc(rv.prazo||'')}"></label>
       <button class="btn" type="button" data-sbenv="${esc(id)}">${st==='gerar'||st==='lanc'?'Atualizar':'Enviar'}</button></div>`
       :(st!=='pend'||rv.acao?`<div class="sob-ed ro"><span class="pill ${st==='lanc'?'p-ok':st==='gerar'?'p-warn':'p-idle'}">${SOB_SIT[st]}</span>${rv.acao?`<span>${esc(rv.acao)}</span>`:''}</div>`:'');
     return`<details class="sob-it ${st!=='pend'?'feito':''}" data-sbid="${esc(id)}"${sobOpen.has(id)?' open':''}><summary>
@@ -1849,15 +1921,16 @@ function renderSob(){
   const mo=$('#sbMore');if(mo)mo.onclick=()=>{sob.n+=50;rr()};
   box.querySelectorAll('[data-sbst]').forEach(s=>s.onchange=()=>{sobSet(s.dataset.sbst,{st:s.value});rr()});
   const campo=(id,k)=>box.querySelector(`[data-${k}="${CSS.escape(id)}"]`);
-  const rascunho=(id,sel)=>{const a=campo(id,'sbac'),l=campo(id,'sblo'),p=campo(id,'sbre');const x=all.find(y=>String(y.r.id)===String(id));return{acao:a.value.trim(),local:l.value.trim()===(x?x.r.area||'':'')?undefined:l.value.trim(),resp:p.value.trim()}};
-  ['sbac','sblo','sbre'].forEach(k=>box.querySelectorAll(`[data-${k}]`).forEach(i=>i.onchange=()=>{const id=i.dataset[k];sobSet(id,rascunho(id))}));
+  const rascunho=(id,sel)=>{const a=campo(id,'sbac'),l=campo(id,'sblo'),p=campo(id,'sbre'),z=campo(id,'sbpr');const x=all.find(y=>String(y.r.id)===String(id));return{acao:a.value.trim(),local:l.value.trim()===(x?x.r.area||'':'')?undefined:l.value.trim(),resp:p.value.trim(),prazo:z.value}};
+  ['sbac','sblo','sbre','sbpr'].forEach(k=>box.querySelectorAll(`[data-${k}]`).forEach(i=>i.onchange=()=>{const id=i.dataset[k];sobSet(id,rascunho(id))}));
   box.querySelectorAll('[data-sbenv]').forEach(b=>b.onclick=()=>{const id=b.dataset.sbenv,d=rascunho(id);if(!d.acao){const a=campo(id,'sbac');a.focus();a.placeholder='Escreva a ação antes de enviar';return}sobSet(id,{...d,st:'gerar'});rr()});
   const lg=$('#sbLogin');if(lg)lg.onclick=()=>{M.after=()=>renderSob();openLogin()};
   $('#sbAc').onclick=()=>{
     const rv0=store.sosrev?.data||{};
     const it=all.filter(x=>sobSit(x.r.id)==='gerar').sort((a,b)=>a.r.data-b.r.data);
-    const rows=it.map(x=>{const r=x.r,v=rv0[r.id]||{};return[r.id,fdate(r.data),r.lider,v.local!=null?v.local:(r.area||''),v.acao||'',v.resp||'']});
-    const ws=XLSX.utils.aoa_to_sheet([['ID do SOS','Data do SOS','Líder','Local','Ação','Responsável'],...rows]);ws['!cols']=[10,12,26,26,70,26].map(w=>({wch:w}));
+    const hoje=fdate(todayUTC());
+    const rows=it.map(x=>{const r=x.r,v=rv0[r.id]||{},p=v.prazo?v.prazo.split('-').reverse().join('/'):'';return[ENAB_PLANO,'',v.acao||'','',(v.local!=null?v.local:(r.area||''))+' - '+r.lider,'',hoje,p,'Nenhum',respEnablon(v.resp||'')]});
+    const ws=XLSX.utils.aoa_to_sheet([['Plano de ação','','Nome da ação','','Local - Quem fez o SOS','','Data de início','Prazo','Nenhum','Responsável'],...rows]);ws['!cols']=[16,4,70,4,40,4,14,12,10,40].map(w=>({wch:w}));
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Ações');XLSX.writeFile(wb,'Acoes SOS para Enablon.xlsx');
   };
 }
@@ -1971,16 +2044,16 @@ const closeUp=()=>{location.hash='#home'};
   try{matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint)}catch(e){}
 }
 $('#lockBtn').onclick=()=>{ if(M.mode!=='repo'||M.token)openUp();else{M.after=null;openLogin()} };
-$('#upLogout').onclick=$('#edLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos();renderSob()};
+$('#upLogout').onclick=$('#edLogout').onclick=()=>{M.token=null;closeUp();renderLock();render();renderSos();renderSob();renderCA()};
 $('#lgCancel').onclick=closeLogin;
 $('#loginModal').addEventListener('click',e=>{if(e.target.id==='loginModal')closeLogin()});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#loginModal').hidden)closeLogin();else for(const id of ['#metaModal','#nomesModal','#arModal'])$(id).hidden=true});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#loginModal').hidden)closeLogin();else for(const id of ['#metaModal','#nomesModal','#arModal','#obsModal'])$(id).hidden=true});
 $('#loginForm').addEventListener('submit',async e=>{
   e.preventDefault();
   const ok=$('#lgOk'),msg=$('#lgMsg');ok.disabled=true;ok.textContent='Entrando…';msg.hidden=true;
   try{
     M.token=await unlockToken($('#lgUser').value,$('#lgPass').value);
-    closeLogin();renderLock();render();renderSos();renderSob();const fn=M.after;M.after=null;(fn||openUp)();
+    closeLogin();renderLock();render();renderSos();renderSob();renderCA();const fn=M.after;M.after=null;(fn||openUp)();
   }catch(err){
     await new Promise(r=>setTimeout(r,700));
     msg.textContent='Usuário ou senha incorretos.';msg.hidden=false;$('#lgPass').select();
